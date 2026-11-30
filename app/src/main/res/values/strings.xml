@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">VedaX</string>
+    <string name="app_tagline">Context-Aware Privacy Proxy</string>
+    <string name="nfc_hce_service_desc">VedaX Identity Firewall HCE</string>
+    <string name="nfc_aid_group_desc">VedaX Encrypted Persona Exchange</string>
+    <string name="qs_tile_label">VedaX Shield</string>
+    <string name="clipboard_channel_name">Ephemeral Clipboard Shield</string>
+    <string name="clipboard_channel_desc">Live countdown notifications before VedaX overwrites sensitive clipboard secrets.</string>
+    <string name="biometric_title">Unlock VedaX Vault</string>
+    <string name="biometric_subtitle">Verify identity to access personas, keys, and ghost shares</string>
+    <string name="biometric_negative">Cancel</string>
+</resources>

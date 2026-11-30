@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <cache-path
+        name="sanitized_exports"
+        path="sanitized_exports/" />
+    <cache-path
+        name="ghost_cache"
+        path="ghost_cache/" />
+</paths>

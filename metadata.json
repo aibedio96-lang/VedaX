@@ -1,0 +1,6 @@
+{
+  "name": "VedaX",
+  "description": "Local-first privacy proxy, EXIF/OCR sanitizer, contextual identity firewall, offline ghost P2P sharing, and ephemeral clipboard shield.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

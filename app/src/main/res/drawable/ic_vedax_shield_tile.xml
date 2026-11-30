@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <!-- Prominent top-center V-wedge -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M34,12 L66,12 L50,35 Z" />
+    <!-- Upper-left converging arm (flat top cut) -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,12 L29,12 L48,39 L38,49 L12,23 Z" />
+    <!-- Upper-right converging arm (flat top cut) -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M88,12 L71,12 L52,39 L62,49 L88,23 Z" />
+    <!-- Lower-left converging arm (flat bottom cut) -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M38,51 L48,61 L29,88 L12,88 L12,77 Z" />
+    <!-- Lower-right converging arm (flat bottom cut) -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M62,51 L52,61 L71,88 L88,88 L88,77 Z" />
+</vector>
