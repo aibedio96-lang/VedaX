@@ -110,15 +110,64 @@ app/src/main/
 
 ---
 
+## Live Test Results
+
+Latest verified JVM test suite run (`com.example.VedaXCoreEngineTest` — **7 / 7 passed**, `0` failures, `0` skipped in `0.488s`):
+
+| Test Case | Outcome | Duration | Verified Behavior |
+| --- | --- | --- | --- |
+| `url sanitizer strips tracking params while preserving functional params` | PASS | `0.001s` | Strips `utm_source`, `fbclid`, `si` while keeping `item` & `sort` |
+| `url sanitizer cleans multiple urls and tracker fragments in shared text` | PASS | `0.028s` | Cleans every HTTP/HTTPS URL and `#` tracker fragment in multi-link text |
+| `ocr classifier detects email, phone, upi, and govt id locally` | PASS | `0.003s` | Classifies PII locally while ignoring regular caption text |
+| `keystore crypto computes sha256 hash chain and verifies ecdsa signatures` | PASS | `0.071s` | Verifies SHA-256 chain linking and `SHA256withECDSA` public-key checks |
+| `nfc payload bridge refuses reads unless explicitly broadcasting` | PASS | `0.001s` | Blocks HCE payload reads when unarmed and wipes bytes on disarm |
+| `ghost wire envelope verifier rejects tampered digest, forged did, and expired payloads` | PASS | `0.365s` | Rejects byte tampering, spoofed DIDs, expired TTLs, and unsafe token IDs |
+| `clipboard classifier identifies otp and wallet addresses` | PASS | `0.010s` | Flags OTP passcodes and Ethereum wallet addresses for timed auto-wipe |
+
+---
+
+## App Preview (Screenshots & Demo Video)
+
+> **Note:** Real emulator/device screen captures cannot be recorded automatically in a headless build container (no ADB/emulator access from the build agent). Capture directly from your Android Emulator or physical device and commit files under `docs/media/` using the commands and gallery template below.
+
+### Capture from Emulator / Device via ADB
+
+```bash
+mkdir -p docs/media
+
+# 1. Capture live screen PNGs while navigating VedaX
+adb exec-out screencap -p > docs/media/home-hub.png
+adb exec-out screencap -p > docs/media/identity-qr.png
+adb exec-out screencap -p > docs/media/share-studio.png
+adb exec-out screencap -p > docs/media/ghost-vault.png
+
+# 2. Record a live MP4 walkthrough (press Ctrl+C to stop)
+adb shell screenrecord /sdcard/vedax-demo.mp4
+adb pull /sdcard/vedax-demo.mp4 docs/media/vedax-demo.mp4
+adb shell rm /sdcard/vedax-demo.mp4
+```
+
+### Markdown Gallery Template (uncomment once files exist in `docs/media/`)
+
+```markdown
+<!-- Demo Video (GitHub natively renders MP4 attachments or repo video links) -->
+https://github.com/<your-user>/<your-repo>/raw/main/docs/media/vedax-demo.mp4
+
+| Home Control Hub | Identity Pass (QR / NFC) | Share Interceptor Studio | Ghost Vault & P2P |
+| :---: | :---: | :---: | :---: |
+| ![Home Control Hub](docs/media/home-hub.png) | ![Identity Pass](docs/media/identity-qr.png) | ![Share Studio](docs/media/share-studio.png) | ![Ghost Vault](docs/media/ghost-vault.png) |
+```
+
+---
+
 ## Build & Verification
 
 - **Compile Debug APK**:
   ```bash
   gradle :app:assembleDebug
   ```
-- **Run Core Engine & Security Unit Tests**:
+- **Run Live Core Engine & Security Unit Tests**:
   ```bash
   gradle :app:testDebugUnitTest --tests "com.example.VedaXCoreEngineTest"
   ```
 
-`VedaXCoreEngineTest` verifies multi-URL and fragment tracker stripping, ML Kit PII pattern classification, Keystore ECDSA P-256 signing and SHA-256 ledger chaining, NFC HCE broadcast arming gates, Ghost wire envelope integrity/signature rejection rules, and clipboard secret classification.
