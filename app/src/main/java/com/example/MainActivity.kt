@@ -160,6 +160,13 @@ class MainActivity : FragmentActivity() {
         viewModel.inspectClipboardNow()
         viewModel.refreshCacheUsage()
     }
+
+    override fun onStop() {
+        if (!isChangingConfigurations) {
+            viewModel.lockVaultIfEnabled()
+        }
+        super.onStop()
+    }
 }
 
 @Composable
@@ -402,6 +409,7 @@ private fun VedaXAppRoot(viewModel: VedaXViewModel) {
                                         onInspectClipboard = viewModel::inspectClipboardNow,
                                         onTestClipboardShield = {
                                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                                viewModel.suppressAutoLockOnce()
                                                 notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                                             } else {
                                                 viewModel.testClipboardShieldWithSecret("482910")
@@ -409,11 +417,13 @@ private fun VedaXAppRoot(viewModel: VedaXViewModel) {
                                         },
                                         onWipeClipboardNow = viewModel::wipeClipboardNow,
                                         onPickPhoto = {
+                                            viewModel.suppressAutoLockOnce()
                                             photoPickerLauncher.launch(
                                                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                                             )
                                         },
                                         onPickDocument = {
+                                            viewModel.suppressAutoLockOnce()
                                             documentPickerLauncher.launch(arrayOf("application/pdf"))
                                         },
                                         onCleanUrlSubmitted = viewModel::interceptTextOrUrl,
@@ -524,6 +534,7 @@ private fun VedaXAppRoot(viewModel: VedaXViewModel) {
             onCopyCleanUrl = { clean -> viewModel.copyFieldWithShield("Clean URL", clean) },
             onCleanAndForward = { sendViaP2p ->
                 viewModel.executeCleanAndForward(sendViaP2p) { chooserIntent ->
+                    viewModel.suppressAutoLockOnce()
                     context.startActivity(chooserIntent)
                 }
             },

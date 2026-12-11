@@ -65,6 +65,7 @@ fun BiometricLockScreen(
     val context = LocalContext.current
     val palette = VedaXThemeColors.current
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var noDeviceLockEnrolled by remember { mutableStateOf(false) }
     var sealed by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -97,7 +98,8 @@ fun BiometricLockScreen(
     fun launchBiometricPrompt() {
         val activity = context.findActivity() as? FragmentActivity
         if (activity == null) {
-            onUnlocked()
+            errorMessage = "Authentication host unavailable. Reopen VedaX to unlock."
+            noDeviceLockEnrolled = false
             return
         }
         val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or
@@ -106,9 +108,17 @@ fun BiometricLockScreen(
 
         val canAuth = BiometricManager.from(context).canAuthenticate(authenticators)
         if (canAuth != BiometricManager.BIOMETRIC_SUCCESS) {
-            errorMessage = "Device lock not configured — tapping Unlock enters vault."
+            val unenrolled = canAuth == BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED ||
+                canAuth == BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE
+            noDeviceLockEnrolled = unenrolled
+            errorMessage = if (unenrolled) {
+                "No device PIN or biometric lock is enrolled."
+            } else {
+                "Biometric sensor temporarily unavailable. Try again."
+            }
             return
         }
+        noDeviceLockEnrolled = false
 
         val executor = ContextCompat.getMainExecutor(context)
         val prompt = BiometricPrompt(
@@ -116,14 +126,18 @@ fun BiometricLockScreen(
             executor,
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    noDeviceLockEnrolled = false
+                    errorMessage = null
                     onUnlocked()
                 }
 
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    noDeviceLockEnrolled = false
                     errorMessage = errString.toString()
                 }
 
                 override fun onAuthenticationFailed() {
+                    noDeviceLockEnrolled = false
                     errorMessage = "Biometric verification did not match. Try again."
                 }
             }
@@ -236,7 +250,10 @@ fun BiometricLockScreen(
                     val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or
                         BiometricManager.Authenticators.BIOMETRIC_WEAK or
                         BiometricManager.Authenticators.DEVICE_CREDENTIAL
-                    if (BiometricManager.from(context).canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
+                    val canAuth = BiometricManager.from(context).canAuthenticate(authenticators)
+                    val unenrolled = canAuth == BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED ||
+                        canAuth == BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE
+                    if (unenrolled) {
                         onUnlocked()
                     } else {
                         launchBiometricPrompt()
@@ -247,7 +264,7 @@ fun BiometricLockScreen(
                     .testTag("biometric_unlock_button")
             )
 
-            if (errorMessage != null) {
+            if (noDeviceLockEnrolled && errorMessage != null) {
                 Spacer(Modifier.height(8.dp))
                 TextButton(
                     onClick = onUnlocked,

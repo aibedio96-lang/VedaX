@@ -78,7 +78,7 @@ class ClipboardShieldService : Service() {
                 remaining--
                 nm.notify(NOTIFICATION_ID, buildNotification(remaining, category))
             }
-            ClipboardShieldController.wipeClipboardNow(applicationContext)
+            ClipboardShieldController.wipeClipboardNow(applicationContext, fromAutoTimer = true)
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
         }

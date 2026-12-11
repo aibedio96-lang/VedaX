@@ -17,6 +17,7 @@ class VedaXHostApduService : HostApduService() {
         )
         private val STATUS_SUCCESS = byteArrayOf(0x90.toByte(), 0x00)
         private val STATUS_FAILED = byteArrayOf(0x6F, 0x00)
+        private val STATUS_CONDITIONS_NOT_SATISFIED = byteArrayOf(0x69, 0x85.toByte())
         private val STATUS_INS_NOT_SUPPORTED = byteArrayOf(0x6D, 0x00)
         private const val INS_READ_BINARY = 0xB0.toByte()
     }
@@ -37,9 +38,9 @@ class VedaXHostApduService : HostApduService() {
             if (commandApdu.size >= 5 + aidLen) {
                 val receivedAid = commandApdu.copyOfRange(5, 5 + aidLen)
                 if (receivedAid.contentEquals(VEDAX_AID)) {
+                    val payload = NfcPayloadBridge.getActiveBroadcastPayloadOrNull()
+                        ?: return STATUS_CONDITIONS_NOT_SATISFIED
                     NfcPayloadBridge.notifyTapServed()
-                    val payload = NfcPayloadBridge.getPayloadBytes()
-                    // Return first 200 bytes directly on SELECT if small, or ACK + payload
                     val chunk = payload.copyOfRange(0, minOf(payload.size, 220))
                     return chunk + STATUS_SUCCESS
                 }
@@ -49,8 +50,9 @@ class VedaXHostApduService : HostApduService() {
 
         // Support chunked READ BINARY (00 B0 P1 P2 Le) for larger signed envelopes
         if (commandApdu[1] == INS_READ_BINARY) {
+            val payload = NfcPayloadBridge.getActiveBroadcastPayloadOrNull()
+                ?: return STATUS_CONDITIONS_NOT_SATISFIED
             val offset = ((commandApdu[2].toInt() and 0x7F) shl 8) or (commandApdu[3].toInt() and 0xFF)
-            val payload = NfcPayloadBridge.getPayloadBytes()
             if (offset >= payload.size) {
                 return STATUS_SUCCESS
             }

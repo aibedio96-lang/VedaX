@@ -71,58 +71,124 @@ class SanitizerEngine(private val context: Context) {
             "share_source", "tracking_id", "s", "t"
         )
 
+        fun isAllowedExternalUri(context: Context, uri: Uri): Boolean {
+            val scheme = uri.scheme?.lowercase() ?: return false
+            if (scheme == "content") {
+                val ownAuthority = "${context.packageName}.fileprovider"
+                return uri.authority != ownAuthority
+            }
+            if (scheme == "file") {
+                val path = uri.path ?: return false
+                return try {
+                    val target = File(path).canonicalPath
+                    val appRoots = listOfNotNull(
+                        runCatching { context.filesDir.parentFile?.canonicalPath }.getOrNull(),
+                        runCatching { context.filesDir.canonicalPath }.getOrNull(),
+                        runCatching { context.cacheDir.canonicalPath }.getOrNull(),
+                        runCatching { context.noBackupFilesDir.canonicalPath }.getOrNull()
+                    ).distinct()
+                    appRoots.none { root ->
+                        target == root || target.startsWith(root + File.separator)
+                    }
+                } catch (_: Exception) {
+                    false
+                }
+            }
+            return false
+        }
+
         fun cleanUrls(inputText: String): UrlSanitizationResult {
             val urlRegex = Regex("""https?://[^\s<>"{}|\\^`\[\]]+""", RegexOption.IGNORE_CASE)
-            val match = urlRegex.find(inputText.trim())
-            val rawUrl = match?.value ?: inputText.trim()
-            if (!rawUrl.startsWith("http://", ignoreCase = true) &&
-                !rawUrl.startsWith("https://", ignoreCase = true)
-            ) {
+            val matches = urlRegex.findAll(inputText).toList()
+            if (matches.isEmpty()) {
                 return UrlSanitizationResult(inputText, inputText, emptyList())
             }
 
             val removed = mutableListOf<Pair<String, String>>()
-            val cleanedSingleUrl = try {
-                val uri = URI(rawUrl)
-                val query = uri.rawQuery
-                if (query.isNullOrBlank()) {
-                    rawUrl
-                } else {
-                    val keptParams = mutableListOf<String>()
-                    for (pair in query.split("&")) {
-                        if (pair.isBlank()) continue
-                        val idx = pair.indexOf('=')
-                        val key = if (idx >= 0) pair.substring(0, idx) else pair
-                        val value = if (idx >= 0) pair.substring(idx + 1) else ""
-                        val lowerKey = key.lowercase()
-                        val isTracker = lowerKey.startsWith("utm_") ||
-                            lowerKey.startsWith("hsa_") ||
-                            lowerKey.startsWith("mtm_") ||
-                            lowerKey.startsWith("pk_") ||
-                            lowerKey in trackerExactParams
-                        if (isTracker) {
-                            removed.add(key to value)
-                        } else {
-                            keptParams.add(pair)
-                        }
-                    }
-                    val newQuery = if (keptParams.isEmpty()) null else keptParams.joinToString("&")
-                    URI(uri.scheme, uri.authority, uri.path, newQuery, uri.fragment).toString()
-                }
-            } catch (_: Exception) {
-                rawUrl
+            val sb = StringBuilder()
+            var cursor = 0
+            for (match in matches) {
+                sb.append(inputText, cursor, match.range.first)
+                val rawUrl = match.value
+                val cleaned = sanitizeSingleHttpUrl(rawUrl, removed)
+                sb.append(cleaned)
+                cursor = match.range.last + 1
             }
+            sb.append(inputText, cursor, inputText.length)
 
-            val finalText = if (match != null && inputText.trim() != rawUrl) {
-                inputText.replace(rawUrl, cleanedSingleUrl)
+            val finalText = if (matches.size == 1 && inputText.trim() == matches.first().value) {
+                sb.toString().trim()
             } else {
-                cleanedSingleUrl
+                sb.toString()
             }
             return UrlSanitizationResult(
                 originalUrl = inputText,
                 cleanUrl = finalText,
                 removedParams = removed
             )
+        }
+
+        private fun sanitizeSingleHttpUrl(
+            rawUrl: String,
+            removedOut: MutableList<Pair<String, String>>
+        ): String {
+            return try {
+                val uri = URI(rawUrl)
+                val scheme = uri.scheme?.lowercase()
+                if (scheme != "http" && scheme != "https") return rawUrl
+
+                val newQuery = stripTrackerPairs(uri.rawQuery, removedOut)
+                val newFragment = sanitizeFragmentIfTrackerQuery(uri.rawFragment, removedOut)
+                URI(uri.scheme, uri.authority, uri.path, newQuery, newFragment).toString()
+            } catch (_: Exception) {
+                rawUrl
+            }
+        }
+
+        private fun isTrackerParamKey(key: String): Boolean {
+            val lowerKey = key.lowercase()
+            return lowerKey.startsWith("utm_") ||
+                lowerKey.startsWith("hsa_") ||
+                lowerKey.startsWith("mtm_") ||
+                lowerKey.startsWith("pk_") ||
+                lowerKey in trackerExactParams
+        }
+
+        private fun stripTrackerPairs(
+            rawQuery: String?,
+            removedOut: MutableList<Pair<String, String>>
+        ): String? {
+            if (rawQuery.isNullOrBlank()) return rawQuery
+            val keptParams = mutableListOf<String>()
+            for (pair in rawQuery.split("&")) {
+                if (pair.isBlank()) continue
+                val idx = pair.indexOf('=')
+                val key = if (idx >= 0) pair.substring(0, idx) else pair
+                val value = if (idx >= 0) pair.substring(idx + 1) else ""
+                if (isTrackerParamKey(key)) {
+                    removedOut.add(key to value)
+                } else {
+                    keptParams.add(pair)
+                }
+            }
+            return if (keptParams.isEmpty()) null else keptParams.joinToString("&")
+        }
+
+        private fun sanitizeFragmentIfTrackerQuery(
+            rawFragment: String?,
+            removedOut: MutableList<Pair<String, String>>
+        ): String? {
+            if (rawFragment.isNullOrBlank() || !rawFragment.contains("=")) return rawFragment
+            if (rawFragment.startsWith(":~:")) return rawFragment
+            val pairs = rawFragment.split("&")
+            if (pairs.none { pair ->
+                    val key = pair.substringBefore('=')
+                    isTrackerParamKey(key)
+                }
+            ) {
+                return rawFragment
+            }
+            return stripTrackerPairs(rawFragment, removedOut)
         }
     }
 
@@ -148,6 +214,9 @@ class SanitizerEngine(private val context: Context) {
             val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             context.contentResolver.openInputStream(uri)?.use {
                 BitmapFactory.decodeStream(it, null, boundsOpts)
+            }
+            if (boundsOpts.outWidth <= 0 || boundsOpts.outHeight <= 0) {
+                return@withContext null
             }
             var sampleSize = 1
             while (boundsOpts.outWidth / sampleSize > maxDim || boundsOpts.outHeight / sampleSize > maxDim) {
@@ -220,9 +289,37 @@ class SanitizerEngine(private val context: Context) {
         val findings = mutableListOf<MetadataFinding>()
         try {
             val raw = context.contentResolver.openInputStream(uri)?.use { stream ->
-                val buf = ByteArray(minOf(stream.available().coerceAtLeast(32768), 131072))
-                val read = stream.read(buf)
-                if (read > 0) String(buf, 0, read, Charsets.ISO_8859_1) else ""
+                val headBuf = ByteArray(65536)
+                val headRead = stream.read(headBuf).coerceAtLeast(0)
+                val headStr = String(headBuf, 0, headRead, Charsets.ISO_8859_1)
+
+                // Read trailing 64KB chunk as well so PDF /Info trailers near EOF are inspected
+                val tailRing = ByteArray(65536)
+                var tailCount = 0
+                val chunk = ByteArray(16384)
+                var totalExtra = 0
+                while (totalExtra < 8 * 1024 * 1024) {
+                    val n = stream.read(chunk)
+                    if (n <= 0) break
+                    totalExtra += n
+                    if (n >= tailRing.size) {
+                        System.arraycopy(chunk, n - tailRing.size, tailRing, 0, tailRing.size)
+                        tailCount = tailRing.size
+                    } else {
+                        val keep = (tailCount + n - tailRing.size).coerceAtLeast(0)
+                        if (keep > 0) {
+                            val existingKeep = tailCount - keep
+                            System.arraycopy(tailRing, keep, tailRing, 0, existingKeep)
+                            System.arraycopy(chunk, 0, tailRing, existingKeep, n)
+                            tailCount = tailRing.size
+                        } else {
+                            System.arraycopy(chunk, 0, tailRing, tailCount, n)
+                            tailCount += n
+                        }
+                    }
+                }
+                val tailStr = if (tailCount > 0) String(tailRing, 0, tailCount, Charsets.ISO_8859_1) else ""
+                "$headStr\n$tailStr"
             } ?: ""
             val keys = listOf("Author", "Creator", "Producer", "Title", "Subject", "CreationDate", "ModDate")
             for (k in keys) {
@@ -242,6 +339,7 @@ class SanitizerEngine(private val context: Context) {
             var renderer: PdfRenderer? = null
             try {
                 pfd = context.contentResolver.openFileDescriptor(uri, "r") ?: return@withContext null
+                if (pfd.statSize > 25L * 1024L * 1024L) return@withContext null
                 renderer = PdfRenderer(pfd)
                 val outDoc = PdfDocument()
                 val pageCount = renderer.pageCount.coerceAtMost(20)

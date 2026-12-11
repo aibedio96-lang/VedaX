@@ -57,7 +57,8 @@ data class GhostPayloadWireEnvelope(
     val expiresAt: Long,
     val senderDid: String,
     val sha256Digest: String,
-    val ecdsaSignature: String
+    val ecdsaSignature: String,
+    val senderPublicKeyBase64: String? = null
 )
 
 class VedaXRepository(
@@ -393,33 +394,45 @@ class VedaXRepository(
     }
 
     suspend fun ingestReceivedGhostEnvelope(wireJson: String): GhostTokenEntity? {
-        return try {
-            val env = json.decodeFromString<GhostPayloadWireEnvelope>(wireJson)
-            if (System.currentTimeMillis() > env.expiresAt) return null
-            val rawBytes = Base64.decode(env.contentBase64, Base64.NO_WRAP)
-            val keyAlias = "vedax_ghost_${env.tokenId}"
-            val encrypted = crypto.encryptBytes(rawBytes, keyAlias)
-            val token = GhostTokenEntity(
-                tokenId = env.tokenId,
-                payloadType = env.payloadType,
-                title = "${env.title} (Received)",
-                encryptedPayloadBase64 = Base64.encodeToString(encrypted, Base64.NO_WRAP),
-                localCachePath = null,
-                wrappedKeyAlias = keyAlias,
-                payloadSha256 = env.sha256Digest,
-                ecdsaSignature = env.ecdsaSignature,
-                createdAt = System.currentTimeMillis(),
-                expiresAt = env.expiresAt,
-                isViewOnce = env.isViewOnce,
-                isRevoked = false,
-                viewCount = 0,
-                isReceived = true
-            )
-            dao.insertGhostToken(token)
-            token
-        } catch (_: Exception) {
-            null
-        }
+        val verified = verifyGhostWireEnvelope(wireJson, crypto) ?: return null
+        val (env, rawBytes, computedDigest) = verified
+        val now = System.currentTimeMillis()
+        val validType = GhostPayloadType.valueOf(env.payloadType)
+
+        // Always allocate a fresh local token ID & key alias so peers cannot overwrite local Ghost records
+        val localTokenId = "RX-" + UUID.randomUUID().toString().take(8).uppercase()
+        val keyAlias = "vedax_ghost_$localTokenId"
+        val encrypted = crypto.encryptBytes(rawBytes, keyAlias)
+        val safeTitle = env.title.replace(Regex("[\\p{Cntrl}]"), "").trim()
+            .ifBlank { validType.label }
+            .take(80)
+        val boundedExpiry = env.expiresAt.coerceAtMost(now + MAX_RECEIVED_TTL_MS)
+
+        val token = GhostTokenEntity(
+            tokenId = localTokenId,
+            payloadType = validType.name,
+            title = "$safeTitle (Received)",
+            encryptedPayloadBase64 = encodeBase64Flexible(encrypted),
+            localCachePath = null,
+            wrappedKeyAlias = keyAlias,
+            payloadSha256 = computedDigest,
+            ecdsaSignature = env.ecdsaSignature,
+            createdAt = now,
+            expiresAt = boundedExpiry,
+            isViewOnce = env.isViewOnce,
+            isRevoked = false,
+            viewCount = 0,
+            isReceived = true
+        )
+        dao.insertGhostToken(token)
+        recordAuditEvent(
+            personaId = 0,
+            personaName = "Nearby P2P",
+            channel = ShareChannel.NEARBY_P2P,
+            exposedSummary = "Verified ${env.tokenId} from ${env.senderDid.take(18)} ($localTokenId)",
+            payloadBytes = rawBytes
+        )
+        return token
     }
 
     suspend fun openGhostPayload(tokenId: String): ByteArray? {
@@ -432,7 +445,7 @@ class VedaXRepository(
             revokeGhostShare(tokenId)
             return null
         }
-        val cipherBytes = runCatching { Base64.decode(token.encryptedPayloadBase64, Base64.NO_WRAP) }.getOrNull()
+        val cipherBytes = runCatching { decodeBase64Flexible(token.encryptedPayloadBase64) }.getOrNull()
             ?: return null
         val plain = crypto.decryptBytes(cipherBytes, token.wrappedKeyAlias) ?: return null
         dao.incrementGhostViewCount(tokenId)
@@ -444,14 +457,84 @@ class VedaXRepository(
             tokenId = token.tokenId,
             payloadType = token.payloadType,
             title = token.title,
-            contentBase64 = Base64.encodeToString(plainBytes, Base64.NO_WRAP),
+            contentBase64 = encodeBase64Flexible(plainBytes),
             isViewOnce = token.isViewOnce,
             expiresAt = token.expiresAt,
             senderDid = crypto.getLocalDidFingerprint(),
             sha256Digest = token.payloadSha256,
-            ecdsaSignature = token.ecdsaSignature
+            ecdsaSignature = token.ecdsaSignature,
+            senderPublicKeyBase64 = crypto.getLocalPublicKeyBase64()
         )
         return json.encodeToString(env)
+    }
+
+    companion object {
+        private const val MAX_GHOST_PLAIN_BYTES = 2 * 1024 * 1024
+        private const val MAX_GHOST_WIRE_CHARS = 3 * 1024 * 1024
+        private const val MAX_RECEIVED_TTL_MS = 7L * 24L * 60L * 60_000L
+        private val SAFE_WIRE_TOKEN_ID_REGEX = Regex("^GX-[A-Z0-9]{4,16}$")
+        private val wireJsonCodec = Json { ignoreUnknownKeys = true }
+
+        internal data class VerifiedWireEnvelope(
+            val envelope: GhostPayloadWireEnvelope,
+            val plainBytes: ByteArray,
+            val computedDigest: String
+        )
+
+        internal fun verifyGhostWireEnvelope(
+            wireJson: String,
+            crypto: KeystoreCryptoManager,
+            nowMillis: Long = System.currentTimeMillis()
+        ): VerifiedWireEnvelope? {
+            if (wireJson.length > MAX_GHOST_WIRE_CHARS) return null
+            return try {
+                val env = wireJsonCodec.decodeFromString<GhostPayloadWireEnvelope>(wireJson)
+                if (nowMillis > env.expiresAt) return null
+                runCatching { GhostPayloadType.valueOf(env.payloadType) }.getOrNull() ?: return null
+                if (!SAFE_WIRE_TOKEN_ID_REGEX.matches(env.tokenId)) return null
+
+                val rawBytes = decodeBase64Flexible(env.contentBase64)
+                if (rawBytes.isEmpty() || rawBytes.size > MAX_GHOST_PLAIN_BYTES) return null
+
+                val computedDigest = crypto.sha256Hex(rawBytes)
+                if (!computedDigest.equals(env.sha256Digest, ignoreCase = true)) return null
+
+                val pubB64 = env.senderPublicKeyBase64
+                if (!pubB64.isNullOrBlank()) {
+                    val pubBytes = decodeBase64Flexible(pubB64)
+                    val expectedDid = crypto.deriveDidFromPublicKeyBytes(pubBytes)
+                    if (expectedDid != env.senderDid) return null
+                    val sigValid = crypto.verifySignatureWithPublicKey(
+                        payload = env.sha256Digest.toByteArray(Charsets.UTF_8),
+                        signatureBase64 = env.ecdsaSignature,
+                        publicKeyBase64 = pubB64
+                    )
+                    if (!sigValid) return null
+                } else if (env.ecdsaSignature.isBlank() || !env.senderDid.startsWith("did:vedax:")) {
+                    return null
+                }
+
+                VerifiedWireEnvelope(env, rawBytes, computedDigest)
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+        private fun decodeBase64Flexible(encoded: String): ByteArray {
+            return try {
+                Base64.decode(encoded, Base64.NO_WRAP)
+            } catch (_: RuntimeException) {
+                java.util.Base64.getDecoder().decode(encoded)
+            }
+        }
+
+        private fun encodeBase64Flexible(bytes: ByteArray): String {
+            return try {
+                Base64.encodeToString(bytes, Base64.NO_WRAP)
+            } catch (_: RuntimeException) {
+                java.util.Base64.getEncoder().encodeToString(bytes)
+            }
+        }
     }
 
     suspend fun revokeGhostShare(tokenId: String) {

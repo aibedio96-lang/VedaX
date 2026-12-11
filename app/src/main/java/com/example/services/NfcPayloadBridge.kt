@@ -10,7 +10,8 @@ import java.util.concurrent.atomic.AtomicReference
  * so HCE tap responses always mirror the user's current field toggles in <1ms.
  */
 object NfcPayloadBridge {
-    private val activePayloadBytes = AtomicReference<ByteArray>("VEDAX-NO-ACTIVE-PROFILE".toByteArray(Charsets.UTF_8))
+    private val emptyPayload = ByteArray(0)
+    private val activePayloadBytes = AtomicReference<ByteArray>(emptyPayload)
 
     private val _isBroadcasting = MutableStateFlow(false)
     val isBroadcasting: StateFlow<Boolean> = _isBroadcasting.asStateFlow()
@@ -28,9 +29,23 @@ object NfcPayloadBridge {
 
     fun setBroadcasting(enabled: Boolean) {
         _isBroadcasting.value = enabled
+        if (!enabled) {
+            clearPayload()
+        }
     }
 
-    fun getPayloadBytes(): ByteArray = activePayloadBytes.get()
+    fun clearPayload() {
+        activePayloadBytes.set(emptyPayload)
+    }
+
+    /**
+     * Returns the persona handshake bytes only while NFC HCE broadcasting is explicitly armed.
+     */
+    fun getActiveBroadcastPayloadOrNull(): ByteArray? {
+        if (!_isBroadcasting.value) return null
+        val bytes = activePayloadBytes.get()
+        return if (bytes.isNotEmpty()) bytes else null
+    }
 
     fun notifyTapServed() {
         _lastTapTimestamp.value = System.currentTimeMillis()

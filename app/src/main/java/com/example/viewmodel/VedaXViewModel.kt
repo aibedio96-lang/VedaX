@@ -210,13 +210,29 @@ class VedaXViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    @Volatile
+    private var suppressNextAutoLock = false
+
+    fun suppressAutoLockOnce() {
+        suppressNextAutoLock = true
+    }
+
     fun unlockVault() {
         _isUnlocked.value = true
     }
 
     fun lockVaultIfEnabled() {
+        if (suppressNextAutoLock) {
+            suppressNextAutoLock = false
+            return
+        }
         if (settings.value.biometricLockEnabled) {
             _isUnlocked.value = false
+            _showNfcModal.value = false
+            _showQrModal.value = false
+            _activeGhostViewer.value = null
+            NfcPayloadBridge.setBroadcasting(false)
+            nearbyP2p.stopAll()
         }
     }
 
@@ -248,9 +264,11 @@ class VedaXViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setNfcModalVisible(visible: Boolean) {
         _showNfcModal.value = visible
-        NfcPayloadBridge.setBroadcasting(visible)
         if (visible) {
             activePersona.value?.let { profile ->
+                val (_, envelope) = repository.buildPersonaQrAndNfcPayload(profile)
+                NfcPayloadBridge.updateActivePayload(profile.name, repository.serializeSignedEnvelope(envelope))
+                NfcPayloadBridge.setBroadcasting(true)
                 viewModelScope.launch {
                     val exposedCount = profile.fields.count { it.isExposed && it.value.isNotBlank() }
                     repository.recordAuditEvent(
@@ -261,7 +279,9 @@ class VedaXViewModel(application: Application) : AndroidViewModel(application) {
                     )
                     refreshLedgerVerification()
                 }
-            }
+            } ?: NfcPayloadBridge.setBroadcasting(false)
+        } else {
+            NfcPayloadBridge.setBroadcasting(false)
         }
     }
 
@@ -273,7 +293,9 @@ class VedaXViewModel(application: Application) : AndroidViewModel(application) {
     private fun syncActiveHandshakePayloads(profile: PersonaProfile, mode: QrPayloadMode) {
         val (vCard, envelope) = repository.buildPersonaQrAndNfcPayload(profile)
         val signedJson = repository.serializeSignedEnvelope(envelope)
-        NfcPayloadBridge.updateActivePayload(profile.name, signedJson)
+        if (_showNfcModal.value && _isUnlocked.value) {
+            NfcPayloadBridge.updateActivePayload(profile.name, signedJson)
+        }
 
         val qrContent = when (mode) {
             QrPayloadMode.VCARD -> vCard
@@ -333,7 +355,12 @@ class VedaXViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun interceptFileUri(uri: Uri, explicitMime: String = "") {
-        val resolver = getApplication<Application>().contentResolver
+        val app = getApplication<Application>()
+        if (!SanitizerEngine.isAllowedExternalUri(app, uri)) {
+            _sanitizationSession.value = SanitizationSession.Error("Blocked unsafe or internal file URI.")
+            return
+        }
+        val resolver = app.contentResolver
         val detectedMime = explicitMime.ifBlank { resolver.getType(uri).orEmpty() }
         val isPdf = detectedMime.contains("pdf", ignoreCase = true) ||
             uri.toString().endsWith(".pdf", ignoreCase = true)

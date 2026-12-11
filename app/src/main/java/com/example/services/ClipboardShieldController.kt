@@ -150,7 +150,10 @@ object ClipboardShieldController {
         startCountdown(context, wipeDurationSeconds, category)
     }
 
-    fun wipeClipboardNow(context: Context) {
+    fun wipeClipboardNow(context: Context, fromAutoTimer: Boolean = false) {
+        if (fromAutoTimer && _status.value.countdownSecondsRemaining == null) {
+            return
+        }
         countdownJob?.cancel()
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         if (cm != null) {

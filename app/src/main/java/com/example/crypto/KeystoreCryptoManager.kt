@@ -186,8 +186,17 @@ class KeystoreCryptoManager {
      */
     fun getLocalDidFingerprint(): String {
         val (_, pub) = ensureSigningKeyPair()
-        val digest = sha256Hex(pub.encoded)
+        return deriveDidFromPublicKeyBytes(pub.encoded)
+    }
+
+    fun deriveDidFromPublicKeyBytes(publicKeyBytes: ByteArray): String {
+        val digest = sha256Hex(publicKeyBytes)
         return "did:vedax:${digest.take(16)}"
+    }
+
+    fun getLocalPublicKeyBase64(): String {
+        val (_, pub) = ensureSigningKeyPair()
+        return b64Encode(pub.encoded)
     }
 
     fun signPayload(payload: ByteArray): String {
@@ -208,6 +217,26 @@ class KeystoreCryptoManager {
             val (_, pub) = ensureSigningKeyPair()
             val sig = Signature.getInstance("SHA256withECDSA")
             sig.initVerify(pub)
+            sig.update(payload)
+            sig.verify(b64Decode(signatureBase64))
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun verifySignatureWithPublicKey(
+        payload: ByteArray,
+        signatureBase64: String,
+        publicKeyBase64: String
+    ): Boolean {
+        if (signatureBase64.isBlank() || publicKeyBase64.isBlank()) return false
+        return try {
+            val pubBytes = b64Decode(publicKeyBase64)
+            val keySpec = java.security.spec.X509EncodedKeySpec(pubBytes)
+            val keyFactory = java.security.KeyFactory.getInstance("EC")
+            val pubKey = keyFactory.generatePublic(keySpec)
+            val sig = Signature.getInstance("SHA256withECDSA")
+            sig.initVerify(pubKey)
             sig.update(payload)
             sig.verify(b64Decode(signatureBase64))
         } catch (_: Exception) {
