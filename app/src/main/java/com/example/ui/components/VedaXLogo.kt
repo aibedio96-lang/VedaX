@@ -18,8 +18,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -35,11 +39,10 @@ import com.example.ui.theme.SoftLilac
 import com.example.ui.theme.VibrantOrchid
 
 /**
- * Modular, animation-ready sleek flat vector emblem for VedaX:
- * - Prominent faceted V-wedge at top-center
- * - Four faceted X arms with flat horizontal cuts converging inward
- * - Interlocking puzzle split around an empty central diamond chamber
- * - 100% pure purple shades centered on #663399 Rebecca Purple
+ * Symmetrical interwoven geometric VedaX emblem matching the brand mockup:
+ * - Outer faceted V ribbon woven with an inverted Lambda-peak ribbon
+ * - Luminous beveled violet/lavender edges around a central diamond chamber
+ * - Crisp central X clasp inside the diamond core
  */
 @Composable
 fun VedaXLogo(
@@ -64,7 +67,7 @@ fun VedaXLogo(
 
 @Composable
 fun VedaXBrandHeaderBadge(
-    logoSize: Dp = 40.dp,
+    logoSize: Dp = 36.dp,
     modifier: Modifier = Modifier
 ) {
     val palette = com.example.ui.theme.VedaXThemeColors.current
@@ -92,190 +95,176 @@ private fun DrawScope.drawVedaXFlatEmblem(
     monochrome: Boolean
 ) {
     val s = minOf(size.width, size.height) / 100f
-    val spread = (1f - lockProgress) * 7f
-    val vDropOffset = (1f - lockProgress) * -9f
-
+    val slideOffset = (1f - lockProgress) * 6f
     fun pt(x: Float, y: Float) = Offset(x * s, y * s)
 
-    // 1. Prominent Top-Center V-Wedge
+    val outerLightStroke = Stroke(width = 1.6f * s)
+
+    // Back layer: Inverted Lambda Peak (legs opening downward with hollow bevel channels)
     withTransform({
-        translate(left = 0f, top = vDropOffset * s)
+        translate(left = 0f, top = slideOffset * s)
     }) {
-        val vLeft = Path().apply {
-            moveTo(34f * s, 12f * s)
-            lineTo(50f * s, 12f * s)
-            lineTo(50f * s, 35f * s)
+        val leftPeakBody = Path().apply {
+            moveTo(50f * s, 16f * s)
+            lineTo(14f * s, 84f * s)
+            lineTo(31f * s, 84f * s)
+            lineTo(50f * s, 44f * s)
             close()
         }
-        val vRight = Path().apply {
-            moveTo(50f * s, 12f * s)
-            lineTo(66f * s, 12f * s)
-            lineTo(50f * s, 35f * s)
+        val rightPeakBody = Path().apply {
+            moveTo(50f * s, 16f * s)
+            lineTo(86f * s, 84f * s)
+            lineTo(69f * s, 84f * s)
+            lineTo(50f * s, 44f * s)
             close()
         }
+
         if (monochrome) {
-            drawPath(vLeft, SoftLilac)
-            drawPath(vRight, SoftLilac)
+            drawPath(leftPeakBody, SoftLilac)
+            drawPath(rightPeakBody, SoftLilac)
         } else {
             drawPath(
-                path = vLeft,
-                brush = Brush.linearGradient(
-                    colors = listOf(ElectricLavender, VibrantOrchid),
-                    start = pt(34f, 12f),
-                    end = pt(50f, 35f)
+                leftPeakBody,
+                Brush.linearGradient(
+                    listOf(PaleIris, ElectricLavender, VibrantOrchid),
+                    pt(50f, 16f),
+                    pt(14f, 84f)
                 )
             )
             drawPath(
-                path = vRight,
-                brush = Brush.linearGradient(
-                    colors = listOf(VibrantOrchid, ImperialPurple),
-                    start = pt(66f, 12f),
-                    end = pt(50f, 35f)
+                rightPeakBody,
+                Brush.linearGradient(
+                    listOf(SoftLilac, VibrantOrchid, RoyalAmethyst),
+                    pt(50f, 16f),
+                    pt(86f, 84f)
                 )
             )
+            drawPath(leftPeakBody, PaleIris.copy(alpha = 0.65f), style = outerLightStroke)
+            drawPath(rightPeakBody, VibrantOrchid.copy(alpha = 0.7f), style = outerLightStroke)
         }
+
+        // Inner faceted cutouts along the lower peak arms
+        val leftCutout = Path().apply {
+            moveTo(35f * s, 56f * s)
+            lineTo(22.5f * s, 79f * s)
+            lineTo(28.5f * s, 79f * s)
+            lineTo(39.5f * s, 58f * s)
+            close()
+        }
+        val rightCutout = Path().apply {
+            moveTo(65f * s, 56f * s)
+            lineTo(77.5f * s, 79f * s)
+            lineTo(71.5f * s, 79f * s)
+            lineTo(60.5f * s, 58f * s)
+            close()
+        }
+        val cutoutColor = if (monochrome) ImperialPurple.copy(alpha = 0.35f) else DeepPlum.copy(alpha = 0.85f)
+        drawPath(leftCutout, cutoutColor)
+        drawPath(rightCutout, cutoutColor)
     }
 
-    // 2. Upper-Left Converging Arm
+    // Front layer: Interlocking V-Ribbon (arms opening upward)
     withTransform({
-        translate(left = -spread * s, top = -spread * s)
+        translate(left = 0f, top = -slideOffset * s)
     }) {
-        val outerFacet = Path().apply {
-            moveTo(12f * s, 12f * s)
-            lineTo(20.5f * s, 12f * s)
-            lineTo(43f * s, 44f * s)
-            lineTo(38f * s, 49f * s)
-            lineTo(12f * s, 23f * s)
+        val vLeftArm = Path().apply {
+            moveTo(14f * s, 16f * s)
+            lineTo(31f * s, 16f * s)
+            lineTo(50f * s, 56f * s)
+            lineTo(50f * s, 84f * s)
             close()
         }
-        val innerFacet = Path().apply {
-            moveTo(20.5f * s, 12f * s)
-            lineTo(29f * s, 12f * s)
-            lineTo(48f * s, 39f * s)
-            lineTo(43f * s, 44f * s)
+        val vRightArm = Path().apply {
+            moveTo(86f * s, 16f * s)
+            lineTo(69f * s, 16f * s)
+            lineTo(50f * s, 56f * s)
+            lineTo(50f * s, 84f * s)
             close()
         }
+
         if (monochrome) {
-            drawPath(outerFacet, SoftLilac)
-            drawPath(innerFacet, SoftLilac)
+            drawPath(vLeftArm, SoftLilac)
+            drawPath(vRightArm, PaleIris)
         } else {
+            // Subtle weave shadow at crossings
             drawPath(
-                outerFacet,
-                Brush.linearGradient(listOf(RoyalAmethyst, ImperialPurple), pt(12f, 12f), pt(43f, 49f))
+                vLeftArm,
+                Brush.linearGradient(
+                    listOf(PaleIris, SoftLilac, ElectricLavender),
+                    pt(14f, 16f),
+                    pt(50f, 84f)
+                )
             )
             drawPath(
-                innerFacet,
-                Brush.linearGradient(listOf(SoftLilac, VibrantOrchid), pt(20f, 12f), pt(48f, 39f))
+                vRightArm,
+                Brush.linearGradient(
+                    listOf(PaleIris, ElectricLavender, VibrantOrchid),
+                    pt(86f, 16f),
+                    pt(50f, 84f)
+                )
             )
+            drawPath(vLeftArm, PaleIris.copy(alpha = 0.78f), style = outerLightStroke)
+            drawPath(vRightArm, VibrantOrchid.copy(alpha = 0.78f), style = outerLightStroke)
         }
+
+        // Inner faceted cutouts along the upper V arms
+        val upperLeftCutout = Path().apply {
+            moveTo(22.5f * s, 21f * s)
+            lineTo(28.5f * s, 21f * s)
+            lineTo(39.5f * s, 42f * s)
+            lineTo(35f * s, 44f * s)
+            close()
+        }
+        val upperRightCutout = Path().apply {
+            moveTo(77.5f * s, 21f * s)
+            lineTo(71.5f * s, 21f * s)
+            lineTo(60.5f * s, 42f * s)
+            lineTo(65f * s, 44f * s)
+            close()
+        }
+        val upperCutoutColor = if (monochrome) ImperialPurple.copy(alpha = 0.35f) else DeepPlum.copy(alpha = 0.85f)
+        drawPath(upperLeftCutout, upperCutoutColor)
+        drawPath(upperRightCutout, upperCutoutColor)
     }
 
-    // 3. Upper-Right Converging Arm
-    withTransform({
-        translate(left = spread * s, top = -spread * s)
-    }) {
-        val outerFacet = Path().apply {
-            moveTo(88f * s, 12f * s)
-            lineTo(79.5f * s, 12f * s)
-            lineTo(57f * s, 44f * s)
-            lineTo(62f * s, 49f * s)
-            lineTo(88f * s, 23f * s)
-            close()
-        }
-        val innerFacet = Path().apply {
-            moveTo(79.5f * s, 12f * s)
-            lineTo(71f * s, 12f * s)
-            lineTo(52f * s, 39f * s)
-            lineTo(57f * s, 44f * s)
-            close()
-        }
-        if (monochrome) {
-            drawPath(outerFacet, SoftLilac)
-            drawPath(innerFacet, SoftLilac)
-        } else {
-            drawPath(
-                outerFacet,
-                Brush.linearGradient(listOf(ImperialPurple, DeepPlum), pt(88f, 12f), pt(57f, 49f))
-            )
-            drawPath(
-                innerFacet,
-                Brush.linearGradient(listOf(VibrantOrchid, RoyalAmethyst), pt(79f, 12f), pt(52f, 39f))
-            )
-        }
+    // Central Diamond Chamber Cutout & Crisp Inner "x" Clasp
+    val centerDiamond = Path().apply {
+        moveTo(50f * s, 36f * s)
+        lineTo(61f * s, 50f * s)
+        lineTo(50f * s, 64f * s)
+        lineTo(39f * s, 50f * s)
+        close()
     }
+    drawPath(centerDiamond, if (monochrome) ImperialPurple.copy(alpha = 0.5f) else DeepPlum.copy(alpha = 0.92f))
 
-    // 4. Lower-Left Converging Arm
+    val claspScale = 0.45f + (lockProgress * 0.55f)
     withTransform({
-        translate(left = -spread * s, top = spread * s)
+        scale(scaleX = claspScale, scaleY = claspScale, pivot = pt(50f, 50f))
     }) {
-        val outerFacet = Path().apply {
-            moveTo(12f * s, 88f * s)
-            lineTo(20.5f * s, 88f * s)
-            lineTo(43f * s, 56f * s)
-            lineTo(38f * s, 51f * s)
-            lineTo(12f * s, 77f * s)
-            close()
-        }
-        val innerFacet = Path().apply {
-            moveTo(20.5f * s, 88f * s)
-            lineTo(29f * s, 88f * s)
-            lineTo(48f * s, 61f * s)
-            lineTo(43f * s, 56f * s)
-            close()
-        }
-        if (monochrome) {
-            drawPath(outerFacet, SoftLilac)
-            drawPath(innerFacet, SoftLilac)
+        val xBrush = if (monochrome) {
+            Brush.linearGradient(listOf(PaleIris, SoftLilac))
         } else {
-            drawPath(
-                outerFacet,
-                Brush.linearGradient(listOf(VibrantOrchid, RoyalAmethyst), pt(12f, 88f), pt(43f, 51f))
-            )
-            drawPath(
-                innerFacet,
-                Brush.linearGradient(listOf(RoyalAmethyst, ImperialPurple), pt(20f, 88f), pt(48f, 61f))
-            )
+            Brush.linearGradient(listOf(PaleIris, ElectricLavender), pt(45f, 44f), pt(55f, 56f))
         }
-    }
-
-    // 5. Lower-Right Converging Arm
-    withTransform({
-        translate(left = spread * s, top = spread * s)
-    }) {
-        val outerFacet = Path().apply {
-            moveTo(88f * s, 88f * s)
-            lineTo(79.5f * s, 88f * s)
-            lineTo(57f * s, 56f * s)
-            lineTo(62f * s, 51f * s)
-            lineTo(88f * s, 77f * s)
-            close()
-        }
-        val innerFacet = Path().apply {
-            moveTo(79.5f * s, 88f * s)
-            lineTo(71f * s, 88f * s)
-            lineTo(52f * s, 61f * s)
-            lineTo(57f * s, 56f * s)
-            close()
-        }
-        if (monochrome) {
-            drawPath(outerFacet, SoftLilac)
-            drawPath(innerFacet, SoftLilac)
-        } else {
-            drawPath(
-                outerFacet,
-                Brush.linearGradient(listOf(RoyalAmethyst, ImperialPurple), pt(88f, 88f), pt(57f, 51f))
-            )
-            drawPath(
-                innerFacet,
-                Brush.linearGradient(listOf(SoftLilac, VibrantOrchid), pt(79f, 88f), pt(52f, 61f))
-            )
-        }
+        drawLine(
+            brush = xBrush,
+            start = pt(45.5f, 44.5f),
+            end = pt(54.5f, 55.5f),
+            strokeWidth = 3.2f * s,
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            brush = xBrush,
+            start = pt(54.5f, 44.5f),
+            end = pt(45.5f, 55.5f),
+            strokeWidth = 3.2f * s,
+            cap = StrokeCap.Round
+        )
     }
 }
 
 /**
- * Stamps the sleek flat #663399 VedaX V+X convergence emblem at the center
- * of a generated QR Bitmap (safe for Error Correction Level H).
+ * Stamps the woven V+X emblem at the center of a generated QR Bitmap (safe for Error Correction Level H).
  */
 fun drawVedaXWatermarkOnQrBitmap(qrBitmap: Bitmap): Bitmap {
     val result = qrBitmap.copy(Bitmap.Config.ARGB_8888, true)
@@ -289,7 +278,7 @@ fun drawVedaXWatermarkOnQrBitmap(qrBitmap: Bitmap): Bitmap {
     val bottom = top + badgeSize
 
     val bgPaint = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.parseColor("#261647")
+        color = android.graphics.Color.parseColor("#21123C")
         style = AndroidPaint.Style.FILL
     }
     val borderPaint = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
@@ -316,28 +305,38 @@ fun drawVedaXWatermarkOnQrBitmap(qrBitmap: Bitmap): Bitmap {
         close()
     }
 
-    val lilacOrchidPaint = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
-        shader = LinearGradient(
-            ox, oy, ox + inner, oy + inner * 0.4f,
-            android.graphics.Color.parseColor("#EDE2FF"),
-            android.graphics.Color.parseColor("#A870E8"),
-            Shader.TileMode.CLAMP
-        )
-    }
-    val rebeccaPaint = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
+    val lightLavenderPaint = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
         shader = LinearGradient(
             ox, oy, ox + inner, oy + inner,
-            android.graphics.Color.parseColor("#834CC2"),
-            android.graphics.Color.parseColor("#663399"),
+            android.graphics.Color.parseColor("#FAF5FF"),
+            android.graphics.Color.parseColor("#D6BBFB"),
             Shader.TileMode.CLAMP
         )
     }
+    val orchidPaint = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
+        shader = LinearGradient(
+            ox, oy, ox + inner, oy + inner,
+            android.graphics.Color.parseColor("#D6BBFB"),
+            android.graphics.Color.parseColor("#834CC2"),
+            Shader.TileMode.CLAMP
+        )
+    }
+    val voidPaint = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.parseColor("#21123C")
+    }
+    val crossPaint = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.parseColor("#FAF5FF")
+        strokeWidth = 3.5f * s
+        strokeCap = AndroidPaint.Cap.ROUND
+    }
 
-    canvas.drawPath(pathFrom(34f to 12f, 66f to 12f, 50f to 35f), lilacOrchidPaint)
-    canvas.drawPath(pathFrom(12f to 12f, 29f to 12f, 48f to 39f, 38f to 49f, 12f to 23f), rebeccaPaint)
-    canvas.drawPath(pathFrom(88f to 12f, 71f to 12f, 52f to 39f, 62f to 49f, 88f to 23f), lilacOrchidPaint)
-    canvas.drawPath(pathFrom(12f to 88f, 29f to 88f, 48f to 61f, 38f to 51f, 12f to 77f), lilacOrchidPaint)
-    canvas.drawPath(pathFrom(88f to 88f, 71f to 88f, 52f to 61f, 62f to 51f, 88f to 77f), rebeccaPaint)
+    canvas.drawPath(pathFrom(50f to 16f, 14f to 84f, 31f to 84f, 50f to 44f), orchidPaint)
+    canvas.drawPath(pathFrom(50f to 16f, 86f to 84f, 69f to 84f, 50f to 44f), orchidPaint)
+    canvas.drawPath(pathFrom(14f to 16f, 31f to 16f, 50f to 56f, 50f to 84f), lightLavenderPaint)
+    canvas.drawPath(pathFrom(86f to 16f, 69f to 16f, 50f to 56f, 50f to 84f), lightLavenderPaint)
+    canvas.drawPath(pathFrom(50f to 36f, 61f to 50f, 50f to 64f, 39f to 50f), voidPaint)
+    canvas.drawLine(ox + 45.5f * s, oy + 44.5f * s, ox + 54.5f * s, oy + 55.5f * s, crossPaint)
+    canvas.drawLine(ox + 54.5f * s, oy + 44.5f * s, ox + 45.5f * s, oy + 55.5f * s, crossPaint)
 
     return result
 }

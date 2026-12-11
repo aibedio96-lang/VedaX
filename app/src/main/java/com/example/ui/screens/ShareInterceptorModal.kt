@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -27,28 +28,33 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoFixHigh
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.WifiTethering
 import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material.icons.filled.ZoomOut
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -81,6 +87,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -88,9 +95,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.data.PersonaProfile
 import com.example.engine.RedactionStyle
-import com.example.ui.components.PurpleActionButton
-import com.example.ui.components.StatusBadgePill
-import com.example.ui.components.VedaXLogo
 import com.example.ui.theme.ImperialPurple
 import com.example.ui.theme.ObsidianVoid
 import com.example.ui.theme.PaleIris
@@ -138,7 +142,7 @@ fun ShareInterceptorModal(
         AnimatedVisibility(
             visible = studioVisible,
             enter = scaleIn(
-                initialScale = 0.94f,
+                initialScale = 0.95f,
                 animationSpec = spring(
                     dampingRatio = Spring.DampingRatioNoBouncy,
                     stiffness = Spring.StiffnessMediumLow
@@ -158,45 +162,51 @@ fun ShareInterceptorModal(
                     containerColor = Color.Transparent,
                     contentWindowInsets = WindowInsets.safeDrawing,
                     topBar = {
-                        Surface(
-                            color = palette.cardSurfaceAlt.copy(alpha = 0.94f),
-                            border = BorderStroke(1.dp, palette.borderSubtle.copy(alpha = 0.45f))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    VedaXLogo(size = 30.dp, contentDescriptionText = "VedaX Clean Preview")
-                                    Column {
-                                        Text(
-                                            text = "Auto-Clean Preview",
-                                            style = MaterialTheme.typography.titleLarge,
-                                            fontWeight = FontWeight.Bold,
-                                            color = palette.textPrimary
-                                        )
-                                        Text(
-                                            text = "Cleaned locally before leaving your phone",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = palette.textSecondary
-                                        )
-                                    }
-                                }
                                 IconButton(
                                     onClick = onDismiss,
                                     modifier = Modifier
                                         .size(48.dp)
                                         .testTag("close_share_interceptor")
                                 ) {
-                                    Icon(Icons.Default.Close, contentDescription = "Close Clean Preview", tint = palette.textAccent)
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = "Back",
+                                        tint = palette.textPrimary
+                                    )
                                 }
+                                Text(
+                                    text = "Clean & Share",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = palette.textPrimary
+                                )
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.innerSurface)
+                                    .border(1.dp, palette.borderSubtle, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Lock,
+                                    contentDescription = "Local privacy lock active",
+                                    tint = palette.textSecondary,
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
                         }
                     },
@@ -211,34 +221,64 @@ fun ShareInterceptorModal(
                                 is SanitizationSession.UrlReady -> session.wrapAsGhost
                                 else -> false
                             }
-                            Surface(
-                                color = palette.cardSurfaceAlt.copy(alpha = 0.96f),
-                                border = BorderStroke(1.dp, palette.borderSubtle.copy(alpha = 0.5f))
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .navigationBarsPadding()
+                                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Column(
+                                Button(
+                                    onClick = { onCleanAndForward(false) },
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color.Transparent,
+                                        contentColor = PaleIris
+                                    ),
+                                    contentPadding = PaddingValues(0.dp),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 18.dp, vertical = 12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
+                                        .height(54.dp)
+                                        .testTag("clean_and_forward_button")
                                 ) {
-                                    // 1 Main "Share Clean" button
-                                    PurpleActionButton(
-                                        text = if (wrapAsGhost) "Save & Share Secret" else "Share Clean",
-                                        icon = if (wrapAsGhost) Icons.Default.AutoFixHigh else Icons.Default.Send,
-                                        onClick = { onCleanAndForward(false) },
+                                    Box(
                                         modifier = Modifier
-                                            .fillMaxWidth()
-                                            .testTag("clean_and_forward_button")
-                                    )
-                                    TextButton(
-                                        onClick = { onCleanAndForward(true) },
-                                        modifier = Modifier.testTag("forward_nearby_p2p_button")
+                                            .fillMaxSize()
+                                            .background(
+                                                Brush.horizontalGradient(listOf(RoyalAmethyst, ImperialPurple)),
+                                                RoundedCornerShape(16.dp)
+                                            ),
+                                        contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(Icons.Default.WifiTethering, contentDescription = null, tint = palette.textAccent, modifier = Modifier.size(16.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Or send offline to a nearby phone", color = palette.textAccent)
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = if (wrapAsGhost) Icons.Default.AutoFixHigh else Icons.Default.Send,
+                                                contentDescription = null,
+                                                tint = PaleIris,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Spacer(Modifier.width(8.dp))
+                                            Text(
+                                                text = if (wrapAsGhost) "Save & Share Secret" else "Share Safely",
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = PaleIris
+                                            )
+                                        }
                                     }
+                                }
+
+                                TextButton(
+                                    onClick = { onCleanAndForward(true) },
+                                    modifier = Modifier.testTag("forward_nearby_p2p_button")
+                                ) {
+                                    Icon(Icons.Default.WifiTethering, contentDescription = null, tint = palette.textAccent, modifier = Modifier.size(15.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Or send offline to a nearby phone", color = palette.textAccent)
                                 }
                             }
                         }
@@ -249,8 +289,8 @@ fun ShareInterceptorModal(
                             .fillMaxSize()
                             .padding(innerPadding)
                             .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 18.dp, vertical = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                            .padding(horizontal = 20.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         when (session) {
                             is SanitizationSession.Processing -> {
@@ -273,45 +313,25 @@ fun ShareInterceptorModal(
                             }
 
                             is SanitizationSession.Error -> {
-                                StatusBadgePill(
-                                    text = session.message,
-                                    accentColor = palette.alertAccent,
-                                    containerColor = palette.alertContainer
-                                )
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = palette.alertContainer,
+                                    border = BorderStroke(1.dp, palette.alertAccent.copy(alpha = 0.45f)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = session.message,
+                                        color = palette.alertAccent,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        modifier = Modifier.padding(16.dp)
+                                    )
+                                }
                             }
 
                             is SanitizationSession.ImageReady -> {
                                 val redactedCount = session.ocrBoxes.count { it.isRedacted }
-                                // Plain Auto-Clean Summary Card
-                                Surface(
-                                    shape = RoundedCornerShape(22.dp),
-                                    color = palette.cardSurface,
-                                    border = BorderStroke(1.dp, palette.verifiedAccent.copy(alpha = 0.5f)),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(16.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                    ) {
-                                        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = palette.verifiedAccent)
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = "Ready to share safely",
-                                                style = MaterialTheme.typography.titleSmall,
-                                                fontWeight = FontWeight.Bold,
-                                                color = palette.textPrimary
-                                            )
-                                            Text(
-                                                text = "${session.exifFindings.size} hidden location/camera tags removed • $redactedCount sensitive text item(s) hidden",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = palette.textSecondary
-                                            )
-                                        }
-                                    }
-                                }
 
-                                // Zoomable OCR Redaction Canvas
+                                // Zoomable Photo Preview Card matching mockup Screen 3
                                 var zoomScale by remember(session.sourceUri) { mutableFloatStateOf(1f) }
                                 var panOffset by remember(session.sourceUri) { mutableStateOf(Offset.Zero) }
                                 val transformState = rememberTransformableState { zoomChange, offsetChange, _ ->
@@ -320,106 +340,147 @@ fun ShareInterceptorModal(
                                     panOffset = if (nextScale <= 1.02f) Offset.Zero else panOffset + offsetChange
                                 }
 
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                Surface(
+                                    shape = RoundedCornerShape(22.dp),
+                                    color = palette.cardSurface,
+                                    border = BorderStroke(1.dp, palette.borderSubtle),
+                                    shadowElevation = if (palette.isLight) 4.dp else 0.dp,
+                                    modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Text(
-                                        text = "Tap any highlighted box to hide/show (${"%.1f".format(zoomScale)}x)",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = palette.textSecondary,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Row {
-                                        IconButton(
-                                            onClick = {
-                                                zoomScale = (zoomScale - 0.5f).coerceAtLeast(1f)
-                                                if (zoomScale <= 1.02f) panOffset = Offset.Zero
-                                            },
-                                            modifier = Modifier.size(48.dp)
+                                    Column(
+                                        modifier = Modifier.padding(14.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        val aspect = (session.bitmap.width.toFloat() / session.bitmap.height.coerceAtLeast(1).toFloat())
+                                            .coerceIn(0.7f, 1.75f)
+
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .aspectRatio(aspect)
+                                                .clip(RoundedCornerShape(16.dp))
+                                                .background(ObsidianVoid)
                                         ) {
-                                            Icon(Icons.Default.ZoomOut, contentDescription = "Zoom out", tint = palette.textAccent)
+                                            BoxWithConstraints(
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .transformable(state = transformState)
+                                                    .graphicsLayer(
+                                                        scaleX = zoomScale,
+                                                        scaleY = zoomScale,
+                                                        translationX = panOffset.x,
+                                                        translationY = panOffset.y
+                                                    )
+                                            ) {
+                                                val density = LocalDensity.current
+                                                val boxW = with(density) { maxWidth.toPx() }
+                                                val boxH = with(density) { maxHeight.toPx() }
+
+                                                Image(
+                                                    bitmap = session.bitmap.asImageBitmap(),
+                                                    contentDescription = "Photo preview",
+                                                    contentScale = ContentScale.FillBounds,
+                                                    modifier = Modifier.fillMaxSize()
+                                                )
+
+                                                session.ocrBoxes.forEach { box ->
+                                                    val leftDp = with(density) { (box.leftNorm * boxW).toDp() }
+                                                    val topDp = with(density) { (box.topNorm * boxH).toDp() }
+                                                    val wDp = with(density) { ((box.rightNorm - box.leftNorm) * boxW).coerceAtLeast(24f).toDp() }
+                                                    val hDp = with(density) { ((box.bottomNorm - box.topNorm) * boxH).coerceAtLeast(20f).toDp() }
+
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .offset(x = leftDp, y = topDp)
+                                                            .size(width = wDp, height = hDp)
+                                                            .background(
+                                                                when {
+                                                                    box.isRedacted && box.style == RedactionStyle.BLACKOUT -> Color.Black.copy(alpha = 0.88f)
+                                                                    box.isRedacted && box.style == RedactionStyle.PIXEL_BLUR -> RoyalAmethyst.copy(alpha = 0.74f)
+                                                                    else -> palette.alertAccent.copy(alpha = 0.24f)
+                                                                },
+                                                                shape = RoundedCornerShape(4.dp)
+                                                            )
+                                                            .border(
+                                                                width = 1.5.dp,
+                                                                color = if (box.isRedacted) palette.textAccent else palette.alertAccent,
+                                                                shape = RoundedCornerShape(4.dp)
+                                                            )
+                                                            .clickable { onToggleOcrBox(box.id) }
+                                                            .testTag("ocr_box_${box.id}")
+                                                    )
+                                                }
+                                            }
                                         }
-                                        IconButton(
-                                            onClick = { zoomScale = (zoomScale + 0.5f).coerceAtMost(4f) },
-                                            modifier = Modifier.size(48.dp)
+
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Icon(Icons.Default.ZoomIn, contentDescription = "Zoom in", tint = palette.textAccent)
-                                        }
-                                        IconButton(
-                                            onClick = {
-                                                zoomScale = 1f
-                                                panOffset = Offset.Zero
-                                            },
-                                            modifier = Modifier.size(48.dp)
-                                        ) {
-                                            Icon(Icons.Default.RestartAlt, contentDescription = "Reset zoom", tint = palette.textSecondary)
+                                            Text(
+                                                text = "Preparing photo for sharing",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = palette.textSecondary,
+                                                textAlign = TextAlign.Center
+                                            )
+                                            Row {
+                                                IconButton(
+                                                    onClick = {
+                                                        zoomScale = (zoomScale - 0.5f).coerceAtLeast(1f)
+                                                        if (zoomScale <= 1.02f) panOffset = Offset.Zero
+                                                    },
+                                                    modifier = Modifier.size(36.dp)
+                                                ) {
+                                                    Icon(Icons.Default.ZoomOut, contentDescription = "Zoom out", tint = palette.textAccent, modifier = Modifier.size(18.dp))
+                                                }
+                                                IconButton(
+                                                    onClick = { zoomScale = (zoomScale + 0.5f).coerceAtMost(4f) },
+                                                    modifier = Modifier.size(36.dp)
+                                                ) {
+                                                    Icon(Icons.Default.ZoomIn, contentDescription = "Zoom in", tint = palette.textAccent, modifier = Modifier.size(18.dp))
+                                                }
+                                                IconButton(
+                                                    onClick = {
+                                                        zoomScale = 1f
+                                                        panOffset = Offset.Zero
+                                                    },
+                                                    modifier = Modifier.size(36.dp)
+                                                ) {
+                                                    Icon(Icons.Default.RestartAlt, contentDescription = "Reset zoom", tint = palette.textSecondary, modifier = Modifier.size(18.dp))
+                                                }
+                                            }
                                         }
                                     }
                                 }
 
-                                val aspect = (session.bitmap.width.toFloat() / session.bitmap.height.coerceAtLeast(1).toFloat())
-                                    .coerceIn(0.55f, 1.8f)
-
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .aspectRatio(aspect)
-                                        .clip(RoundedCornerShape(22.dp))
-                                        .background(ObsidianVoid)
-                                        .border(1.5.dp, palette.borderSubtle, RoundedCornerShape(22.dp))
-                                ) {
-                                    BoxWithConstraints(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .transformable(state = transformState)
-                                            .graphicsLayer(
-                                                scaleX = zoomScale,
-                                                scaleY = zoomScale,
-                                                translationX = panOffset.x,
-                                                translationY = panOffset.y
-                                            )
-                                    ) {
-                                        val density = LocalDensity.current
-                                        val boxW = with(density) { maxWidth.toPx() }
-                                        val boxH = with(density) { maxHeight.toPx() }
-
-                                        Image(
-                                            bitmap = session.bitmap.asImageBitmap(),
-                                            contentDescription = "Photo preview",
-                                            contentScale = ContentScale.FillBounds,
-                                            modifier = Modifier.fillMaxSize()
-                                        )
-
-                                        session.ocrBoxes.forEach { box ->
-                                            val leftDp = with(density) { (box.leftNorm * boxW).toDp() }
-                                            val topDp = with(density) { (box.topNorm * boxH).toDp() }
-                                            val wDp = with(density) { ((box.rightNorm - box.leftNorm) * boxW).coerceAtLeast(24f).toDp() }
-                                            val hDp = with(density) { ((box.bottomNorm - box.topNorm) * boxH).coerceAtLeast(20f).toDp() }
-
-                                            Box(
-                                                modifier = Modifier
-                                                    .offset(x = leftDp, y = topDp)
-                                                    .size(width = wDp, height = hDp)
-                                                    .background(
-                                                        when {
-                                                            box.isRedacted && box.style == RedactionStyle.BLACKOUT -> Color.Black.copy(alpha = 0.88f)
-                                                            box.isRedacted && box.style == RedactionStyle.PIXEL_BLUR -> RoyalAmethyst.copy(alpha = 0.74f)
-                                                            else -> palette.alertAccent.copy(alpha = 0.24f)
-                                                        },
-                                                        shape = RoundedCornerShape(4.dp)
-                                                    )
-                                                    .border(
-                                                        width = 1.5.dp,
-                                                        color = if (box.isRedacted) palette.textAccent else palette.alertAccent,
-                                                        shape = RoundedCornerShape(4.dp)
-                                                    )
-                                                    .clickable { onToggleOcrBox(box.id) }
-                                                    .testTag("ocr_box_${box.id}")
-                                            )
-                                        }
-                                    }
+                                // Green Checkmark Status Pills matching Screen 3 mockup
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    CleanStatusCheckPill(
+                                        label = if (session.stripMetadata) {
+                                            "GPS Location Removed"
+                                        } else {
+                                            "GPS Location Kept (Toggle Below)"
+                                        },
+                                        active = session.stripMetadata
+                                    )
+                                    CleanStatusCheckPill(
+                                        label = if (session.exifFindings.isEmpty()) {
+                                            "Camera Metadata Erased"
+                                        } else {
+                                            "Camera Metadata Erased (${session.exifFindings.size} tags)"
+                                        },
+                                        active = session.stripMetadata
+                                    )
+                                    CleanStatusCheckPill(
+                                        label = if (session.ocrBoxes.isEmpty()) {
+                                            "Faces & Text Checked"
+                                        } else {
+                                            "Faces & Text Blurred ($redactedCount/${session.ocrBoxes.size})"
+                                        },
+                                        active = true
+                                    )
                                 }
 
                                 if (session.ocrBoxes.isNotEmpty()) {
@@ -429,7 +490,7 @@ fun ShareInterceptorModal(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         TextButton(onClick = { onSetAllOcrRedacted(true) }) {
-                                            Text("Hide All Text", color = palette.textAccent)
+                                            Text("Blur All Text", color = palette.textAccent)
                                         }
                                         TextButton(onClick = { onSetAllOcrRedacted(false) }) {
                                             Text("Show All", color = palette.textSecondary)
@@ -461,23 +522,30 @@ fun ShareInterceptorModal(
                                     }
                                 }
 
+                                // "Hide Private Info & Location" Switch Card matching Screen 3 mockup
                                 Surface(
-                                    shape = RoundedCornerShape(22.dp),
+                                    shape = RoundedCornerShape(20.dp),
                                     color = palette.cardSurface,
                                     border = BorderStroke(1.dp, palette.borderSubtle),
+                                    shadowElevation = if (palette.isLight) 3.dp else 0.dp,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                                            .padding(horizontal = 18.dp, vertical = 14.dp),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text("Remove Location & Camera Info", style = MaterialTheme.typography.titleSmall, color = palette.textPrimary)
+                                        Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                                             Text(
-                                                text = if (session.exifFindings.isEmpty()) "No hidden tags found" else "${session.exifFindings.size} hidden tags will be removed",
+                                                text = "Hide Private Info & Location",
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = palette.textPrimary
+                                            )
+                                            Text(
+                                                text = "Removes metadata & sensitive details",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = palette.textSecondary
                                             )
@@ -485,7 +553,12 @@ fun ShareInterceptorModal(
                                         Switch(
                                             checked = session.stripMetadata,
                                             onCheckedChange = { onUpdateOptions(it, null, null, null, null) },
-                                            colors = SwitchDefaults.colors(checkedThumbColor = PaleIris, checkedTrackColor = ImperialPurple),
+                                            colors = SwitchDefaults.colors(
+                                                checkedThumbColor = PaleIris,
+                                                checkedTrackColor = ImperialPurple,
+                                                uncheckedThumbColor = palette.textSecondary,
+                                                uncheckedTrackColor = palette.innerSurface
+                                            ),
                                             modifier = Modifier.testTag("strip_exif_switch")
                                         )
                                     }
@@ -507,33 +580,60 @@ fun ShareInterceptorModal(
                                 Surface(
                                     shape = RoundedCornerShape(22.dp),
                                     color = palette.cardSurface,
-                                    border = BorderStroke(1.dp, palette.verifiedAccent.copy(alpha = 0.5f)),
+                                    border = BorderStroke(1.dp, palette.borderSubtle),
+                                    shadowElevation = if (palette.isLight) 4.dp else 0.dp,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                            Icon(Icons.Default.Description, contentDescription = null, tint = palette.textAccent)
+                                    Column(
+                                        modifier = Modifier.padding(18.dp),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(48.dp)
+                                                    .clip(RoundedCornerShape(14.dp))
+                                                    .background(palette.iconTileBg),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(Icons.Default.Description, contentDescription = null, tint = palette.textAccent)
+                                            }
                                             Column(modifier = Modifier.weight(1f)) {
                                                 Text(session.displayName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = palette.textPrimary)
-                                                Text(
-                                                    text = "${session.metadataFindings.size} hidden author/app details will be removed",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = palette.textSecondary
-                                                )
+                                                Text("Preparing PDF for sharing", style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
                                             }
-                                            Switch(
-                                                checked = session.stripMetadata,
-                                                onCheckedChange = { onUpdateOptions(it, null, null, null, null) },
-                                                colors = SwitchDefaults.colors(checkedThumbColor = PaleIris, checkedTrackColor = ImperialPurple)
-                                            )
                                         }
                                         session.metadataFindings.forEach { finding ->
-                                            Text(
-                                                text = "• ${finding.tag}: ${finding.originalValue}",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = palette.verifiedAccent
+                                            CleanStatusCheckPill(
+                                                label = "Removed ${finding.tag}: ${finding.originalValue}",
+                                                active = session.stripMetadata
                                             )
                                         }
+                                    }
+                                }
+
+                                Surface(
+                                    shape = RoundedCornerShape(20.dp),
+                                    color = palette.cardSurface,
+                                    border = BorderStroke(1.dp, palette.borderSubtle),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 18.dp, vertical = 14.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text("Hide Author & Software Info", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = palette.textPrimary)
+                                            Text("${session.metadataFindings.size} metadata tags stripped", style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
+                                        }
+                                        Switch(
+                                            checked = session.stripMetadata,
+                                            onCheckedChange = { onUpdateOptions(it, null, null, null, null) },
+                                            colors = SwitchDefaults.colors(checkedThumbColor = PaleIris, checkedTrackColor = ImperialPurple)
+                                        )
                                     }
                                 }
 
@@ -553,23 +653,23 @@ fun ShareInterceptorModal(
                                 Surface(
                                     shape = RoundedCornerShape(22.dp),
                                     color = palette.cardSurface,
-                                    border = BorderStroke(1.dp, palette.verifiedAccent.copy(alpha = 0.5f)),
+                                    border = BorderStroke(1.dp, palette.borderSubtle),
+                                    shadowElevation = if (palette.isLight) 4.dp else 0.dp,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        Text(
-                                            text = if (session.result.removedParams.isEmpty()) {
-                                                "This link is already clean"
+                                        CleanStatusCheckPill(
+                                            label = if (session.result.removedParams.isEmpty()) {
+                                                "Link Already Clean"
                                             } else {
-                                                "Removed ${session.result.removedParams.size} tracking code(s)"
+                                                "Removed ${session.result.removedParams.size} Tracking Tag(s)"
                                             },
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = palette.verifiedAccent
+                                            active = true
                                         )
                                         Text(
                                             text = session.result.cleanUrl,
                                             style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.Medium,
                                             color = palette.textPrimary
                                         )
                                         if (session.result.removedParams.isNotEmpty()) {
@@ -620,6 +720,39 @@ fun ShareInterceptorModal(
     }
 }
 
+@Composable
+private fun CleanStatusCheckPill(
+    label: String,
+    active: Boolean
+) {
+    val palette = VedaXThemeColors.current
+    Surface(
+        shape = CircleShape,
+        color = palette.cardSurface,
+        border = BorderStroke(1.dp, palette.borderSubtle),
+        shadowElevation = if (palette.isLight) 1.dp else 0.dp
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Check,
+                contentDescription = null,
+                tint = if (active) palette.verifiedAccent else palette.warningAccent,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Medium,
+                color = palette.textPrimary
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ExpandableMoreOptionsSection(
@@ -634,7 +767,7 @@ private fun ExpandableMoreOptionsSection(
 ) {
     val palette = VedaXThemeColors.current
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(20.dp),
         color = palette.cardSurface,
         border = BorderStroke(1.dp, palette.borderSubtle),
         modifier = Modifier.fillMaxWidth()

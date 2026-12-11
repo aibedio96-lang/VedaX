@@ -19,24 +19,21 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -57,6 +54,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.GppGood
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
@@ -102,11 +100,8 @@ import com.example.ui.screens.SecuritySettingsScreen
 import com.example.ui.screens.ShareInterceptorModal
 import com.example.ui.theme.ImperialPurple
 import com.example.ui.theme.PaleIris
-import com.example.ui.theme.RoyalAmethyst
-import com.example.ui.theme.SoftLilac
 import com.example.ui.theme.VedaXTheme
 import com.example.ui.theme.VedaXThemeColors
-import com.example.ui.theme.VibrantOrchid
 import com.example.viewmodel.VedaXViewModel
 import kotlinx.serialization.Serializable
 
@@ -174,6 +169,7 @@ private fun VedaXAppRoot(viewModel: VedaXViewModel) {
     val context = LocalContext.current
     val palette = VedaXThemeColors.current
     val isUnlocked by viewModel.isUnlocked.collectAsStateWithLifecycle()
+    val passwordError by viewModel.passwordError.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val personas by viewModel.personas.collectAsStateWithLifecycle()
     val activePersona by viewModel.activePersona.collectAsStateWithLifecycle()
@@ -193,7 +189,7 @@ private fun VedaXAppRoot(viewModel: VedaXViewModel) {
     val showNfcModal by viewModel.showNfcModal.collectAsStateWithLifecycle()
     val nfcLastTap by viewModel.nfcLastTap.collectAsStateWithLifecycle()
 
-    val isVaultLocked = !isUnlocked && settings.biometricLockEnabled
+    val isVaultLocked = !isUnlocked && (settings.biometricLockEnabled || settings.hasVaultPassword)
 
     AnimatedContent(
         targetState = isVaultLocked,
@@ -211,7 +207,12 @@ private fun VedaXAppRoot(viewModel: VedaXViewModel) {
         if (locked) {
             BiometricLockScreen(
                 didFingerprint = viewModel.didFingerprint,
-                onUnlocked = { viewModel.unlockVault() }
+                hasVaultPassword = settings.hasVaultPassword,
+                passwordError = passwordError,
+                onUnlocked = { viewModel.unlockVault() },
+                onUnlockWithPassword = { candidate -> viewModel.unlockWithPassword(candidate) },
+                onSetupPassword = { newPassword -> viewModel.setOrUpdateVaultPassword(null, newPassword) },
+                onClearPasswordError = { viewModel.clearPasswordError() }
             )
             return@AnimatedContent
         }
@@ -247,11 +248,11 @@ private fun VedaXAppRoot(viewModel: VedaXViewModel) {
         val currentDestination = navBackStackEntry?.destination
         val isOnSettings = currentDestination?.hasRoute(SettingsRoute::class) == true
 
-        // 3 Simple Bottom Tabs: Home, Identity, Vault
+        // 3 Simple Tabs matching mockup: Home, Identities, Vault
         val tabs = remember {
             listOf(
                 NavTabItem(HubRoute, "Home", Icons.Filled.Home, Icons.Outlined.Home, "nav_hub"),
-                NavTabItem(ProfilesRoute, "Identity", Icons.Filled.Badge, Icons.Outlined.Badge, "nav_profiles"),
+                NavTabItem(ProfilesRoute, "Identities", Icons.Filled.Badge, Icons.Outlined.Badge, "nav_profiles"),
                 NavTabItem(GhostSharesRoute, "Vault", Icons.Filled.GppGood, Icons.Outlined.GppGood, "nav_ghost")
             )
         }
@@ -288,7 +289,7 @@ private fun VedaXAppRoot(viewModel: VedaXViewModel) {
                 snackbarHost = {
                     SnackbarHost(
                         hostState = snackbarHostState,
-                        modifier = if (!useRail && !isOnSettings) Modifier.padding(bottom = 86.dp) else Modifier
+                        modifier = if (!useRail && !isOnSettings) Modifier.padding(bottom = 78.dp) else Modifier
                     )
                 }
             ) { innerPadding ->
@@ -316,9 +317,9 @@ private fun VedaXAppRoot(viewModel: VedaXViewModel) {
                                         },
                                         label = { Text(tab.label, style = MaterialTheme.typography.labelSmall) },
                                         colors = NavigationRailItemDefaults.colors(
-                                            selectedIconColor = PaleIris,
+                                            selectedIconColor = palette.dockSelectedContent,
                                             selectedTextColor = palette.textAccent,
-                                            indicatorColor = ImperialPurple,
+                                            indicatorColor = palette.dockActivePill,
                                             unselectedIconColor = palette.textSecondary,
                                             unselectedTextColor = palette.textSecondary
                                         ),
@@ -347,9 +348,9 @@ private fun VedaXAppRoot(viewModel: VedaXViewModel) {
                                         towards = dir,
                                         animationSpec = slideSpring
                                     ) + scaleIn(
-                                        initialScale = 0.95f,
-                                        animationSpec = tween(260, easing = FastOutSlowInEasing)
-                                    ) + fadeIn(animationSpec = tween(240))
+                                        initialScale = 0.96f,
+                                        animationSpec = tween(240, easing = FastOutSlowInEasing)
+                                    ) + fadeIn(animationSpec = tween(220))
                                 },
                                 exitTransition = {
                                     val from = routeOrderIndex(initialState.destination)
@@ -364,18 +365,18 @@ private fun VedaXAppRoot(viewModel: VedaXViewModel) {
                                         animationSpec = slideSpring,
                                         targetOffset = { it / 3 }
                                     ) + scaleOut(
-                                        targetScale = 0.95f,
-                                        animationSpec = tween(220)
-                                    ) + fadeOut(animationSpec = tween(200))
+                                        targetScale = 0.96f,
+                                        animationSpec = tween(200)
+                                    ) + fadeOut(animationSpec = tween(180))
                                 },
                                 popEnterTransition = {
                                     slideIntoContainer(
                                         towards = AnimatedContentTransitionScope.SlideDirection.End,
                                         animationSpec = slideSpring
                                     ) + scaleIn(
-                                        initialScale = 0.95f,
-                                        animationSpec = tween(260, easing = FastOutSlowInEasing)
-                                    ) + fadeIn(animationSpec = tween(240))
+                                        initialScale = 0.96f,
+                                        animationSpec = tween(240, easing = FastOutSlowInEasing)
+                                    ) + fadeIn(animationSpec = tween(220))
                                 },
                                 popExitTransition = {
                                     slideOutOfContainer(
@@ -383,9 +384,9 @@ private fun VedaXAppRoot(viewModel: VedaXViewModel) {
                                         animationSpec = slideSpring,
                                         targetOffset = { it / 3 }
                                     ) + scaleOut(
-                                        targetScale = 0.95f,
-                                        animationSpec = tween(220)
-                                    ) + fadeOut(animationSpec = tween(200))
+                                        targetScale = 0.96f,
+                                        animationSpec = tween(200)
+                                    ) + fadeOut(animationSpec = tween(180))
                                 },
                                 modifier = Modifier
                                     .fillMaxSize()
@@ -472,6 +473,8 @@ private fun VedaXAppRoot(viewModel: VedaXViewModel) {
                                         didFingerprint = viewModel.didFingerprint,
                                         cacheBytes = cacheBytes,
                                         onUpdateSettings = viewModel::updateSettings,
+                                        onSetOrUpdatePassword = viewModel::setOrUpdateVaultPassword,
+                                        onRemovePassword = viewModel::removeVaultPassword,
                                         onPurgeCacheNow = viewModel::purgeAllCachesNow,
                                         onBack = { navController.popBackStack() }
                                     )
@@ -480,17 +483,14 @@ private fun VedaXAppRoot(viewModel: VedaXViewModel) {
                         }
                     }
 
-                    // Floating detached #663399 Pill Dock (3 simple tabs: Home, Identity, Vault)
+                    // Clean 3-tab Bottom Bar matching mockup: Home, Identities, Vault
                     AnimatedVisibility(
                         visible = !useRail && !isOnSettings,
                         enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
                         exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .navigationBarsPadding()
-                            .padding(horizontal = 22.dp, vertical = 12.dp)
+                        modifier = Modifier.align(Alignment.BottomCenter)
                     ) {
-                        FloatingVedaXPillDock(
+                        VedaXBottomBar(
                             tabs = tabs,
                             isSelected = { tab -> currentDestination?.hasRoute(tab.route::class) == true },
                             onSelectTab = { tab -> navigateToTab(tab.route) }
@@ -523,7 +523,7 @@ private fun VedaXAppRoot(viewModel: VedaXViewModel) {
             )
         }
 
-        // Auto-Clean Share Studio
+        // Clean & Share Studio Modal
         ShareInterceptorModal(
             session = sanitizationSession,
             activePersona = activePersona,
@@ -544,7 +544,7 @@ private fun VedaXAppRoot(viewModel: VedaXViewModel) {
 }
 
 @Composable
-private fun FloatingVedaXPillDock(
+private fun VedaXBottomBar(
     tabs: List<NavTabItem<out Any>>,
     isSelected: (NavTabItem<out Any>) -> Boolean,
     onSelectTab: (NavTabItem<out Any>) -> Unit,
@@ -553,112 +553,74 @@ private fun FloatingVedaXPillDock(
     val palette = VedaXThemeColors.current
 
     Surface(
-        modifier = modifier
-            .widthIn(max = 420.dp)
-            .fillMaxWidth(),
-        shape = CircleShape,
-        color = palette.dockBackground.copy(alpha = 0.96f),
-        border = BorderStroke(
-            1.2.dp,
-            Brush.horizontalGradient(
-                listOf(
-                    VibrantOrchid.copy(alpha = 0.72f),
-                    SoftLilac.copy(alpha = 0.45f),
-                    VibrantOrchid.copy(alpha = 0.72f)
-                )
-            )
-        ),
-        shadowElevation = 16.dp
+        modifier = modifier.fillMaxWidth(),
+        color = palette.dockBackground,
+        shadowElevation = 8.dp
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            tabs.forEach { tab ->
-                val selected = isSelected(tab)
-                val interactionSource = remember { MutableInteractionSource() }
-                val isPressed by interactionSource.collectIsPressedAsState()
-
-                val animatedWeight by animateFloatAsState(
-                    targetValue = if (selected) 1.35f else 1f,
-                    animationSpec = spring(
-                        dampingRatio = 0.78f,
-                        stiffness = Spring.StiffnessMediumLow
-                    ),
-                    label = "dock_tab_weight"
-                )
-                val contentScale by animateFloatAsState(
-                    targetValue = when {
-                        isPressed -> 0.92f
-                        selected -> 1.04f
-                        else -> 0.98f
-                    },
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                        stiffness = Spring.StiffnessMedium
-                    ),
-                    label = "dock_item_scale"
-                )
-                val iconTint by animateColorAsState(
-                    targetValue = if (selected) palette.dockSelectedContent else palette.dockUnselectedContent,
-                    animationSpec = tween(220),
-                    label = "dock_icon_tint"
-                )
-
-                Row(
-                    modifier = Modifier
-                        .weight(animatedWeight)
-                        .height(48.dp)
-                        .scale(contentScale)
-                        .clip(CircleShape)
-                        .then(
-                            if (selected) {
-                                Modifier
-                                    .background(
-                                        Brush.horizontalGradient(listOf(ImperialPurple, RoyalAmethyst, VibrantOrchid))
-                                    )
-                                    .border(1.dp, SoftLilac.copy(alpha = 0.45f), CircleShape)
-                            } else {
-                                Modifier
-                            }
-                        )
-                        .clickable(
-                            interactionSource = interactionSource,
-                            indication = null,
-                            onClick = { onSelectTab(tab) }
-                        )
-                        .testTag(tab.testTag),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                        contentDescription = tab.label,
-                        tint = iconTint,
-                        modifier = Modifier.size(20.dp)
+        Column(modifier = Modifier.navigationBarsPadding()) {
+            HorizontalDivider(thickness = 1.dp, color = palette.dockBorder)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                tabs.forEach { tab ->
+                    val selected = isSelected(tab)
+                    val interactionSource = remember { MutableInteractionSource() }
+                    val isPressed by interactionSource.collectIsPressedAsState()
+                    val scale by animateFloatAsState(
+                        targetValue = if (isPressed) 0.94f else 1f,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMedium
+                        ),
+                        label = "bottom_tab_spring"
                     )
-                    AnimatedVisibility(
-                        visible = selected,
-                        enter = expandHorizontally(
-                            animationSpec = spring(dampingRatio = 0.82f, stiffness = 420f)
-                        ) + fadeIn(animationSpec = tween(180)),
-                        exit = shrinkHorizontally(
-                            animationSpec = spring(dampingRatio = 0.9f, stiffness = 450f)
-                        ) + fadeOut(animationSpec = tween(120))
+                    val tint by animateColorAsState(
+                        targetValue = if (selected) palette.dockSelectedContent else palette.dockUnselectedContent,
+                        animationSpec = tween(200),
+                        label = "bottom_tab_tint"
+                    )
+
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .scale(scale)
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = null,
+                                onClick = { onSelectTab(tab) }
+                            )
+                            .padding(vertical = 4.dp)
+                            .testTag(tab.testTag),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = tab.label,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = palette.dockSelectedContent,
-                                maxLines = 1
+                        Box(
+                            modifier = Modifier
+                                .width(56.dp)
+                                .height(32.dp)
+                                .clip(CircleShape)
+                                .background(if (selected) palette.dockActivePill else Color.Transparent),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                contentDescription = tab.label,
+                                tint = tint,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = tab.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            color = tint,
+                            maxLines = 1
+                        )
                     }
                 }
             }

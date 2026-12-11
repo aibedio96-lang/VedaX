@@ -142,4 +142,18 @@ class VedaXCoreEngineTest {
             ClipboardShieldController.classifySensitiveClipboardText("0x742d35Cc6634C0532925a3b844Bc454e4438f44e")
         )
     }
+
+    @Test
+    fun `keystore password hashing verifies matching password and rejects wrong password`() {
+        val crypto = KeystoreCryptoManager()
+        val (salt1, hash1) = crypto.hashPasswordWithSalt("VedaX#2026")
+        val (salt2, hash2) = crypto.hashPasswordWithSalt("VedaX#2026")
+
+        assertFalse(salt1 == salt2)
+        assertFalse(hash1 == hash2)
+        assertTrue(crypto.verifyPassword("VedaX#2026", salt1, hash1))
+        assertTrue(crypto.verifyPassword("VedaX#2026", salt2, hash2))
+        assertFalse(crypto.verifyPassword("WrongPass!", salt1, hash1))
+        assertFalse(crypto.verifyPassword("", salt1, hash1))
+    }
 }

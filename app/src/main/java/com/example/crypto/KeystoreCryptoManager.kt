@@ -278,6 +278,54 @@ class KeystoreCryptoManager {
         return sha256Hex(canonical)
     }
 
+    fun hashPasswordWithSalt(password: String): Pair<String, String> {
+        val salt = ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }
+        val saltHex = salt.joinToString("") { "%02x".format(it) }
+        val hashBytes = derivePasswordKey(password, salt)
+        val hashHex = hashBytes.joinToString("") { "%02x".format(it) }
+        return saltHex to hashHex
+    }
+
+    fun verifyPassword(password: String, saltHex: String, expectedHashHex: String): Boolean {
+        if (password.isEmpty() || saltHex.length < 16 || expectedHashHex.isEmpty()) return false
+        return try {
+            val salt = hexToBytes(saltHex)
+            val actual = derivePasswordKey(password, salt)
+            val expected = hexToBytes(expectedHashHex)
+            MessageDigest.isEqual(actual, expected)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun derivePasswordKey(password: String, salt: ByteArray): ByteArray {
+        val chars = password.toCharArray()
+        return try {
+            val spec = javax.crypto.spec.PBEKeySpec(chars, salt, 120_000, 256)
+            javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+                .generateSecret(spec)
+                .encoded
+        } catch (_: Exception) {
+            // Fallback iterated SHA-256 only if PBKDF2 provider is unavailable
+            val md = MessageDigest.getInstance("SHA-256")
+            var acc = password.toByteArray(Charsets.UTF_8) + salt
+            repeat(10_000) {
+                md.reset()
+                acc = md.digest(acc + salt)
+            }
+            acc
+        } finally {
+            chars.fill('\u0000')
+        }
+    }
+
+    private fun hexToBytes(hex: String): ByteArray {
+        require(hex.length % 2 == 0)
+        return ByteArray(hex.length / 2) { i ->
+            hex.substring(i * 2, i * 2 + 2).toInt(16).toByte()
+        }
+    }
+
     private object TestKeysHolder {
         val aes = mutableMapOf<String, SecretKey>()
         var ecPair: java.security.KeyPair? = null

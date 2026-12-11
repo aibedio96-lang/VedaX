@@ -127,8 +127,13 @@ class VedaXViewModel(application: Application) : AndroidViewModel(application) {
     val nfcLastTap: StateFlow<Long?> = NfcPayloadBridge.lastTapTimestamp
     val p2pState: StateFlow<P2pTransferState> = nearbyP2p.state
 
-    private val _isUnlocked = MutableStateFlow(!securityPrefs.settings.value.biometricLockEnabled)
+    private val _isUnlocked = MutableStateFlow(
+        !(securityPrefs.settings.value.biometricLockEnabled || securityPrefs.settings.value.hasVaultPassword)
+    )
     val isUnlocked: StateFlow<Boolean> = _isUnlocked.asStateFlow()
+
+    private val _passwordError = MutableStateFlow<String?>(null)
+    val passwordError: StateFlow<String?> = _passwordError.asStateFlow()
 
     private val _sanitizationSession = MutableStateFlow<SanitizationSession>(SanitizationSession.Idle)
     val sanitizationSession: StateFlow<SanitizationSession> = _sanitizationSession.asStateFlow()
@@ -218,7 +223,72 @@ class VedaXViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun unlockVault() {
+        _passwordError.value = null
+        securityPrefs.resetPasswordFailures()
         _isUnlocked.value = true
+    }
+
+    fun clearPasswordError() {
+        _passwordError.value = null
+    }
+
+    fun unlockWithPassword(candidate: String): Boolean {
+        val now = System.currentTimeMillis()
+        val lockoutUntil = settings.value.passwordLockoutUntilMs
+        if (now < lockoutUntil) {
+            val secs = ((lockoutUntil - now) / 1000L).coerceAtLeast(1L)
+            _passwordError.value = "Too many attempts. Try again in ${secs}s."
+            return false
+        }
+        val creds = securityPrefs.getVaultPasswordCredentials()
+        if (creds == null) {
+            _passwordError.value = "No vault password configured yet."
+            return false
+        }
+        val (salt, hash) = creds
+        return if (crypto.verifyPassword(candidate, salt, hash)) {
+            unlockVault()
+            true
+        } else {
+            val nextLockout = securityPrefs.recordFailedPasswordAttempt()
+            _passwordError.value = if (nextLockout > now) {
+                "Too many wrong attempts. Locked for 30s."
+            } else {
+                "Incorrect vault password. Try again."
+            }
+            false
+        }
+    }
+
+    fun setOrUpdateVaultPassword(currentPassword: String?, newPassword: String): String? {
+        if (newPassword.length < 4) {
+            return "Password must be at least 4 characters."
+        }
+        if (settings.value.hasVaultPassword) {
+            val creds = securityPrefs.getVaultPasswordCredentials()
+            val validCurrent = creds != null &&
+                !currentPassword.isNullOrEmpty() &&
+                crypto.verifyPassword(currentPassword, creds.first, creds.second)
+            if (!validCurrent) {
+                return "Current password is incorrect."
+            }
+        }
+        val (salt, hash) = crypto.hashPasswordWithSalt(newPassword)
+        securityPrefs.saveVaultPasswordHash(salt, hash)
+        _passwordError.value = null
+        showBanner("Vault password saved securely")
+        return null
+    }
+
+    fun removeVaultPassword(currentPassword: String): String? {
+        val creds = securityPrefs.getVaultPasswordCredentials() ?: return null
+        if (!crypto.verifyPassword(currentPassword, creds.first, creds.second)) {
+            return "Current password is incorrect."
+        }
+        securityPrefs.clearVaultPasswordHash()
+        _passwordError.value = null
+        showBanner("Vault password removed")
+        return null
     }
 
     fun lockVaultIfEnabled() {
@@ -226,7 +296,7 @@ class VedaXViewModel(application: Application) : AndroidViewModel(application) {
             suppressNextAutoLock = false
             return
         }
-        if (settings.value.biometricLockEnabled) {
+        if (settings.value.biometricLockEnabled || settings.value.hasVaultPassword) {
             _isUnlocked.value = false
             _showNfcModal.value = false
             _showQrModal.value = false

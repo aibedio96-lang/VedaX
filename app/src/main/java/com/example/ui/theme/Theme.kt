@@ -22,6 +22,7 @@ data class VedaXPalette(
     val cardSurfaceAlt: Color,
     val cardElevated: Color,
     val innerSurface: Color,
+    val iconTileBg: Color,
     val borderSubtle: Color,
     val borderStrong: Color,
     val textPrimary: Color,
@@ -53,6 +54,7 @@ private val DarkVedaXPalette = VedaXPalette(
     cardSurfaceAlt = DeepAubergine,
     cardElevated = ElevatedVelvet,
     innerSurface = DeepAubergine,
+    iconTileBg = ElevatedVelvet,
     borderSubtle = MutedVioletBorder,
     borderStrong = ElectricLavender,
     textPrimary = PaleIris,
@@ -63,7 +65,7 @@ private val DarkVedaXPalette = VedaXPalette(
     brandHighlight = VibrantOrchid,
     onBrand = PaleIris,
     dockBackground = DeepAubergine,
-    dockBorder = VibrantOrchid,
+    dockBorder = MutedVioletBorder,
     dockActivePill = ImperialPurple,
     dockSelectedContent = PaleIris,
     dockUnselectedContent = MutedLavenderText,
@@ -78,12 +80,13 @@ private val DarkVedaXPalette = VedaXPalette(
 private val LightLavenderVedaXPalette = VedaXPalette(
     isLight = true,
     bgTop = LavenderMistBg,
-    bgMiddle = SoftLilac,
-    bgBottom = LavenderMistBg,
+    bgMiddle = LavenderMistBg,
+    bgBottom = LavenderSoftCard,
     cardSurface = LavenderCloudSurface,
     cardSurfaceAlt = LavenderSoftCard,
-    cardElevated = LavenderSoftCard,
+    cardElevated = LavenderCloudSurface,
     innerSurface = LavenderMistBg,
+    iconTileBg = LavenderTileBg,
     borderSubtle = LavenderBorderLight,
     borderStrong = ImperialPurple,
     textPrimary = DeepInkPurple,
@@ -93,11 +96,11 @@ private val LightLavenderVedaXPalette = VedaXPalette(
     brandSecondary = RoyalAmethyst,
     brandHighlight = VibrantOrchid,
     onBrand = PaleIris,
-    dockBackground = DeepPlum,
-    dockBorder = VibrantOrchid,
-    dockActivePill = RoyalAmethyst,
-    dockSelectedContent = PaleIris,
-    dockUnselectedContent = ElectricLavender,
+    dockBackground = LavenderCloudSurface,
+    dockBorder = LavenderBorderLight,
+    dockActivePill = SoftLilac,
+    dockSelectedContent = ImperialPurple,
+    dockUnselectedContent = MutedPlumInk,
     verifiedAccent = VerifiedMintDarkText,
     verifiedContainer = VerifiedMintLightContainer,
     warningAccent = WarningAmberDarkText,
@@ -106,7 +109,7 @@ private val LightLavenderVedaXPalette = VedaXPalette(
     alertContainer = AlertCrimsonLightContainer
 )
 
-val LocalVedaXPalette = staticCompositionLocalOf { DarkVedaXPalette }
+val LocalVedaXPalette = staticCompositionLocalOf { LightLavenderVedaXPalette }
 
 object VedaXThemeColors {
     val current: VedaXPalette
@@ -148,7 +151,7 @@ private val VedaXDarkColorScheme = darkColorScheme(
 private val VedaXLightColorScheme = lightColorScheme(
     primary = ImperialPurple,
     onPrimary = PaleIris,
-    primaryContainer = LavenderSoftCard,
+    primaryContainer = LavenderTileBg,
     onPrimaryContainer = DeepInkPurple,
     secondary = RoyalAmethyst,
     onSecondary = PaleIris,
@@ -177,7 +180,6 @@ private val VedaXLightColorScheme = lightColorScheme(
     onErrorContainer = AlertCrimsonDarkText
 )
 
-// Mixed Hierarchy: 22dp hero cards, 16dp buttons, 12dp inner chips
 val VedaXShapes = Shapes(
     small = RoundedCornerShape(12.dp),
     medium = RoundedCornerShape(16.dp),
@@ -187,7 +189,7 @@ val VedaXShapes = Shapes(
 
 @Composable
 fun VedaXTheme(
-    useLightLavender: Boolean = false,
+    useLightLavender: Boolean = true,
     content: @Composable () -> Unit
 ) {
     val palette = if (useLightLavender) LightLavenderVedaXPalette else DarkVedaXPalette

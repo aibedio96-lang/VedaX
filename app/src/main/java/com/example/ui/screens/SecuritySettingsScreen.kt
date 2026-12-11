@@ -17,29 +17,42 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.Password
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.data.SecuritySettingsState
 import com.example.ui.components.SectionHeaderRow
@@ -56,16 +69,33 @@ fun SecuritySettingsScreen(
     didFingerprint: String,
     cacheBytes: Long,
     onUpdateSettings: ((SecuritySettingsState) -> SecuritySettingsState) -> Unit,
+    onSetOrUpdatePassword: (currentPassword: String?, newPassword: String) -> String?,
+    onRemovePassword: (currentPassword: String) -> String?,
     onPurgeCacheNow: () -> Unit,
     onBack: (() -> Unit)? = null
 ) {
     val palette = VedaXThemeColors.current
     val context = LocalContext.current
-    val biometricHardwareReady = BiometricManager.from(context).canAuthenticate(
-        BiometricManager.Authenticators.BIOMETRIC_STRONG or
-            BiometricManager.Authenticators.BIOMETRIC_WEAK or
-            BiometricManager.Authenticators.DEVICE_CREDENTIAL
-    ) == BiometricManager.BIOMETRIC_SUCCESS
+    val fingerprintHardwareReady = remember {
+        BiometricManager.from(context).canAuthenticate(
+            BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                BiometricManager.Authenticators.BIOMETRIC_WEAK
+        ) == BiometricManager.BIOMETRIC_SUCCESS
+    }
+    val deviceLockReady = remember {
+        BiometricManager.from(context).canAuthenticate(
+            BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        ) == BiometricManager.BIOMETRIC_SUCCESS
+    }
+
+    var showPasswordDialog by remember { mutableStateOf(false) }
+    var showRemovePasswordDialog by remember { mutableStateOf(false) }
+    var currentPwd by remember { mutableStateOf("") }
+    var newPwd by remember { mutableStateOf("") }
+    var confirmPwd by remember { mutableStateOf("") }
+    var dialogError by remember { mutableStateOf<String?>(null) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -99,7 +129,7 @@ fun SecuritySettingsScreen(
                         color = palette.textPrimary
                     )
                     Text(
-                        text = "Theme, auto-clean defaults & app lock",
+                        text = "Fingerprint detector, vault password & cleaning defaults",
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.textSecondary
                     )
@@ -111,7 +141,7 @@ fun SecuritySettingsScreen(
         item {
             VedaXSurfaceCard(
                 elevated = true,
-                borderColor = palette.brandHighlight.copy(alpha = 0.65f),
+                borderColor = palette.brandHighlight.copy(alpha = 0.55f),
                 contentPadding = PaddingValues(20.dp)
             ) {
                 Row(
@@ -138,7 +168,7 @@ fun SecuritySettingsScreen(
                             )
                             Text(
                                 text = if (settings.useLightLavenderTheme) {
-                                    "Bright lavender surfaces"
+                                    "Clean crisp white & soft lavender UI"
                                 } else {
                                     "Dark #663399 twilight theme"
                                 },
@@ -160,6 +190,106 @@ fun SecuritySettingsScreen(
                         ),
                         modifier = Modifier.testTag("theme_mode_switch")
                     )
+                }
+            }
+        }
+
+        // Pre-Open Fingerprint Detector & Vault Password
+        item {
+            VedaXSurfaceCard(contentPadding = PaddingValues(20.dp)) {
+                Text(
+                    text = "Vault Security & Pre-Open Lock",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.textPrimary
+                )
+                Spacer(Modifier.height(8.dp))
+
+                SettingToggleRow(
+                    title = "Fingerprint Detector on Open",
+                    subtitle = when {
+                        fingerprintHardwareReady -> "Fingerprint scanner verified & active on app open"
+                        deviceLockReady -> "Device PIN / Pattern detector active on open"
+                        else -> "No biometric enrolled — add a Vault Password below"
+                    },
+                    checked = settings.biometricLockEnabled,
+                    onCheckedChange = { checked -> onUpdateSettings { it.copy(biometricLockEnabled = checked) } }
+                )
+
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                        Text(
+                            text = "Vault Password",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = palette.textPrimary
+                        )
+                        Text(
+                            text = if (settings.hasVaultPassword) {
+                                "Active (PBKDF2-SHA256 encrypted)"
+                            } else {
+                                "Not set — recommended as fallback unlock"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (settings.hasVaultPassword) palette.verifiedAccent else palette.textSecondary
+                        )
+                    }
+                    StatusBadgePill(
+                        text = if (settings.hasVaultPassword) "Set" else "Off",
+                        accentColor = if (settings.hasVaultPassword) palette.verifiedAccent else palette.textSecondary,
+                        containerColor = if (settings.hasVaultPassword) palette.verifiedContainer else palette.innerSurface
+                    )
+                }
+
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            currentPwd = ""
+                            newPwd = ""
+                            confirmPwd = ""
+                            dialogError = null
+                            showPasswordDialog = true
+                        },
+                        border = BorderStroke(1.dp, palette.brandHighlight),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("settings_set_password_button")
+                    ) {
+                        Icon(Icons.Default.Password, contentDescription = null, tint = palette.textAccent, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = if (settings.hasVaultPassword) "Change Password" else "Set Password",
+                            color = palette.textPrimary
+                        )
+                    }
+                    if (settings.hasVaultPassword) {
+                        OutlinedButton(
+                            onClick = {
+                                currentPwd = ""
+                                dialogError = null
+                                showRemovePasswordDialog = true
+                            },
+                            border = BorderStroke(1.dp, palette.alertAccent.copy(alpha = 0.65f)),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("settings_remove_password_button")
+                        ) {
+                            Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = palette.alertAccent, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Remove", color = palette.alertAccent)
+                        }
+                    }
                 }
             }
         }
@@ -224,29 +354,9 @@ fun SecuritySettingsScreen(
             }
         }
 
-        // Lock & Temp Storage
+        // Temp Storage
         item {
             VedaXSurfaceCard(contentPadding = PaddingValues(20.dp)) {
-                Text(
-                    text = "App Lock & Temp Files",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = palette.textPrimary
-                )
-                Spacer(Modifier.height(8.dp))
-
-                SettingToggleRow(
-                    title = "Fingerprint / Face Lock",
-                    subtitle = if (biometricHardwareReady) {
-                        "Ask to unlock VedaX when opened"
-                    } else {
-                        "Device screen lock not set — quick unlock active"
-                    },
-                    checked = settings.biometricLockEnabled,
-                    onCheckedChange = { checked -> onUpdateSettings { it.copy(biometricLockEnabled = checked) } }
-                )
-
-                Spacer(Modifier.height(10.dp))
                 Text("Clear Temp Files Every", style = MaterialTheme.typography.titleSmall, color = palette.textAccent)
                 Spacer(Modifier.height(8.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -283,7 +393,7 @@ fun SecuritySettingsScreen(
             }
         }
 
-        // Optional Crypto Guarantee Card
+        // Offline Crypto Guarantee Card
         item {
             VedaXSurfaceCard(
                 borderColor = palette.verifiedAccent.copy(alpha = 0.45f),
@@ -327,6 +437,145 @@ fun SecuritySettingsScreen(
                 )
             }
         }
+    }
+
+    if (showPasswordDialog) {
+        AlertDialog(
+            onDismissRequest = { showPasswordDialog = false },
+            containerColor = palette.cardSurface,
+            titleContentColor = palette.textPrimary,
+            textContentColor = palette.textSecondary,
+            title = { Text(if (settings.hasVaultPassword) "Change Vault Password" else "Set Vault Password") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (settings.hasVaultPassword) {
+                        OutlinedTextField(
+                            value = currentPwd,
+                            onValueChange = { currentPwd = it; dialogError = null },
+                            label = { Text("Current Password") },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = palette.brandHighlight,
+                                unfocusedBorderColor = palette.borderSubtle,
+                                focusedTextColor = palette.textPrimary,
+                                unfocusedTextColor = palette.textPrimary
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    OutlinedTextField(
+                        value = newPwd,
+                        onValueChange = { newPwd = it; dialogError = null },
+                        label = { Text("New Password (4+ chars)") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = palette.brandHighlight,
+                            unfocusedBorderColor = palette.borderSubtle,
+                            focusedTextColor = palette.textPrimary,
+                            unfocusedTextColor = palette.textPrimary
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = confirmPwd,
+                        onValueChange = { confirmPwd = it; dialogError = null },
+                        label = { Text("Confirm New Password") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = palette.brandHighlight,
+                            unfocusedBorderColor = palette.borderSubtle,
+                            focusedTextColor = palette.textPrimary,
+                            unfocusedTextColor = palette.textPrimary
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (dialogError != null) {
+                        Text(dialogError!!, style = MaterialTheme.typography.labelSmall, color = palette.alertAccent)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (newPwd != confirmPwd) {
+                            dialogError = "New passwords do not match."
+                            return@TextButton
+                        }
+                        val err = onSetOrUpdatePassword(if (settings.hasVaultPassword) currentPwd else null, newPwd)
+                        if (err != null) {
+                            dialogError = err
+                        } else {
+                            showPasswordDialog = false
+                        }
+                    }
+                ) {
+                    Text("Save", color = palette.textAccent, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPasswordDialog = false }) {
+                    Text("Cancel", color = palette.textSecondary)
+                }
+            }
+        )
+    }
+
+    if (showRemovePasswordDialog) {
+        AlertDialog(
+            onDismissRequest = { showRemovePasswordDialog = false },
+            containerColor = palette.cardSurface,
+            titleContentColor = palette.textPrimary,
+            textContentColor = palette.textSecondary,
+            title = { Text("Remove Vault Password") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Enter your current Vault Password to remove password protection.", style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(
+                        value = currentPwd,
+                        onValueChange = { currentPwd = it; dialogError = null },
+                        label = { Text("Current Password") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = palette.brandHighlight,
+                            unfocusedBorderColor = palette.borderSubtle,
+                            focusedTextColor = palette.textPrimary,
+                            unfocusedTextColor = palette.textPrimary
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (dialogError != null) {
+                        Text(dialogError!!, style = MaterialTheme.typography.labelSmall, color = palette.alertAccent)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val err = onRemovePassword(currentPwd)
+                        if (err != null) {
+                            dialogError = err
+                        } else {
+                            showRemovePasswordDialog = false
+                        }
+                    }
+                ) {
+                    Text("Remove", color = palette.alertAccent, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRemovePasswordDialog = false }) {
+                    Text("Cancel", color = palette.textSecondary)
+                }
+            }
+        )
     }
 }
 
